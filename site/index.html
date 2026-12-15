@@ -10,10 +10,13 @@
   </head>
   <body>
     <h1 id="greeting">Welcome!</h1>
+    <p id="today"></p>
     <p>This page exists to test Goby's delivery from request to live.</p>
     <script type="module">
-      import { greeting } from './greeting.js';
-      document.getElementById('greeting').textContent = greeting(new URLSearchParams(location.search).get('name'));
+      import { greeting, todayLine } from './greeting.js';
+      const params = new URLSearchParams(location.search);
+      document.getElementById('greeting').textContent = greeting(params.get('name'));
+      document.getElementById('today').textContent = todayLine();
     </script>
   </body>
 </html>
