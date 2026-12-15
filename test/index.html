@@ -10,13 +10,29 @@
   </head>
   <body>
     <h1 id="greeting">Welcome!</h1>
+    <p><button type="button" id="copy-greeting">Copy greeting</button></p>
     <p id="today"></p>
     <p>This page exists to test Goby's delivery from request to live.</p>
     <script type="module">
-      import { greeting, todayLine } from './greeting.js';
+      import { greeting, todayLine, copyButtonLabel, COPY_RESET_MS } from './greeting.js';
       const params = new URLSearchParams(location.search);
-      document.getElementById('greeting').textContent = greeting(params.get('name'));
+      const greetingEl = document.getElementById('greeting');
+      greetingEl.textContent = greeting(params.get('name'));
       document.getElementById('today').textContent = todayLine();
+      const copyButton = document.getElementById('copy-greeting');
+      let resetTimer;
+      copyButton.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(greetingEl.textContent);
+        } catch {
+          return;
+        }
+        copyButton.textContent = copyButtonLabel(true);
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+          copyButton.textContent = copyButtonLabel(false);
+        }, COPY_RESET_MS);
+      });
     </script>
   </body>
 </html>
