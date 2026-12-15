@@ -4,7 +4,9 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 
 export function greeting(name) {
   const who = typeof name === 'string' ? name.trim() : '';
-  return who ? `Welcome, ${who}!` : 'Welcome!';
+  if (!who) return 'Welcome!';
+  const shown = who.length > 20 ? `${who.slice(0, 20)}…` : who;
+  return `Welcome, ${shown}!`;
 }
 
 export function todayLine(date = new Date()) {
