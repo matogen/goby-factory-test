@@ -5,18 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Factory test</title>
     <style>
-      body { font-family: system-ui, sans-serif; margin: 2rem; color: #c5cad3; background: #12141a; }
+      body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: flex; flex-direction: column; color: #c5cad3; background: #12141a; }
+      main { padding: 2rem; }
       h1 { color: #8fbfa8; }
       button { color: #12141a; background: #f5f7fa; }
-      footer { font-size: 0.85rem; margin-top: 2rem; }
+      footer { font-size: 0.85rem; margin-top: auto; padding: 0 2rem 1rem; }
       footer a { color: #c5cad3; }
     </style>
   </head>
   <body>
-    <h1 id="greeting">Welcome!</h1>
-    <p><button type="button" id="copy-greeting">Copy greeting</button></p>
-    <p id="today"></p>
-    <p>This page exists to test Goby's delivery from request to live.</p>
+    <main>
+      <h1 id="greeting">Welcome!</h1>
+      <p><button type="button" id="copy-greeting">Copy greeting</button></p>
+      <p id="today"></p>
+      <p>This page exists to test Goby's delivery from request to live.</p>
+    </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Made with Goby</a></footer>
     <script type="module">
       import { greeting, todayLine, copyButtonLabel, COPY_RESET_MS } from './greeting.js';
