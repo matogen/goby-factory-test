@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: deploy
+  group: deploy-${{ github.ref_name }}
   cancel-in-progress: false
 jobs:
   publish:
@@ -30,16 +30,21 @@ jobs:
           npm run build
           git config user.name "deploy"
           git config user.email "deploy@users.noreply.github.com"
-          git fetch origin gh-pages || true
-          rm -rf ../pages && git worktree add ../pages origin/gh-pages 2>/dev/null || { git worktree add --orphan -b gh-pages ../pages; }
-          if [ "$GITHUB_REF_NAME" = "main" ]; then
-            find ../pages -mindepth 1 -maxdepth 1 ! -name .git ! -name test -exec rm -rf {} +
-            cp -a dist/. ../pages/
-          else
-            rm -rf ../pages/test && mkdir -p ../pages/test && cp -a dist/. ../pages/test/
-          fi
-          touch ../pages/.nojekyll
-          cd ../pages && git add -A && (git diff --cached --quiet || git commit -q -m "Publish $GITHUB_REF_NAME $GITHUB_SHA") && git push origin HEAD:gh-pages
+          # develop and main publish to the same branch; try again if the other got there first.
+          for attempt in 1 2 3 4 5; do
+            rm -rf ../pages; git worktree prune
+            if git fetch -q origin gh-pages; then git worktree add -q ../pages FETCH_HEAD; else git worktree add -q --orphan -b gh-pages ../pages; fi
+            if [ "$GITHUB_REF_NAME" = "main" ]; then
+              find ../pages -mindepth 1 -maxdepth 1 ! -name .git ! -name test -exec rm -rf {} +
+              cp -a dist/. ../pages/
+            else
+              rm -rf ../pages/test && mkdir -p ../pages/test && cp -a dist/. ../pages/test/
+            fi
+            touch ../pages/.nojekyll
+            (cd ../pages && git add -A && { git diff --cached --quiet || git commit -q -m "Publish $GITHUB_REF_NAME $GITHUB_SHA"; } && git push -q origin HEAD:refs/heads/gh-pages) && exit 0
+            sleep $((attempt * 3))
+          done
+          exit 1
 
   test-site:
     needs: publish
