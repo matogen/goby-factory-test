@@ -9,3 +9,11 @@ test('shows today under the greeting in English', () => {
   const date = new Date(2026, 11, 15);
   assert.equal(todayLine(date), 'Today is Tuesday, 15 December 2026');
 });
+
+test('shortens a name longer than 20 characters', () => {
+  assert.equal(greeting('Bartholomew Montgomery-Smythe'), 'Welcome, Bartholomew Montgome…!');
+});
+
+test('keeps a name of exactly 20 characters', () => {
+  assert.equal(greeting('Bartholomew Montgome'), 'Welcome, Bartholomew Montgome!');
+});
