@@ -42,12 +42,20 @@ function luminance(hex) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-test('page uses a dark background and light text', () => {
+test('page uses a dark background, soft grey words and a soft green greeting', () => {
   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
   const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
   const body = style.match(/body\s*\{([^}]*)\}/)[1];
   const background = body.match(/background:\s*(#[0-9a-fA-F]{6})/)[1];
   const color = body.match(/color:\s*(#[0-9a-fA-F]{6})/)[1];
+  const headingRule = style.match(/h1\s*\{([^}]*)\}/);
+  assert.ok(headingRule, 'greeting heading should have its own colour');
+  const heading = headingRule[1].match(/color:\s*(#[0-9a-fA-F]{6})/)[1];
   assert.ok(luminance(background) < 0.15, `background ${background} should be dark`);
-  assert.ok(luminance(color) > 0.8, `text ${color} should be light`);
+  assert.ok(luminance(color) > 0.55 && luminance(color) < 0.85, `text ${color} should be soft light grey`);
+  const red = parseInt(heading.slice(1, 3), 16);
+  const green = parseInt(heading.slice(3, 5), 16);
+  const blue = parseInt(heading.slice(5, 7), 16);
+  assert.ok(green > red + 20 && green > blue + 10, `heading ${heading} should be green`);
+  assert.ok(green < 210 && red > 80, `heading ${heading} should be a soft green, not neon`);
 });
