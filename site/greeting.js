@@ -12,3 +12,9 @@ export function greeting(name) {
 export function todayLine(date = new Date()) {
   return `Today is ${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
+
+export const COPY_RESET_MS = 2000;
+
+export function copyButtonLabel(copied) {
+  return copied ? 'Copied!' : 'Copy greeting';
+}
