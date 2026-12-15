@@ -1,0 +1,62 @@
+# Publishes develop to /test/ (the test site) and main to / (production)
+# on the gh-pages branch, which GitHub Pages serves.
+name: Deploy
+on:
+  push:
+    branches: [develop, main]
+permissions:
+  contents: write
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.which.outputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+      - id: which
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then echo "environment=production" >> "$GITHUB_OUTPUT"; else echo "environment=test" >> "$GITHUB_OUTPUT"; fi
+      - name: Publish to gh-pages
+        run: |
+          npm run build
+          git config user.name "deploy"
+          git config user.email "deploy@users.noreply.github.com"
+          git fetch origin gh-pages || true
+          rm -rf ../pages && git worktree add ../pages origin/gh-pages 2>/dev/null || { git worktree add --orphan -b gh-pages ../pages; }
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            find ../pages -mindepth 1 -maxdepth 1 ! -name .git ! -name test -exec rm -rf {} +
+            cp -a dist/. ../pages/
+          else
+            rm -rf ../pages/test && mkdir -p ../pages/test && cp -a dist/. ../pages/test/
+          fi
+          touch ../pages/.nojekyll
+          cd ../pages && git add -A && (git diff --cached --quiet || git commit -q -m "Publish $GITHUB_REF_NAME $GITHUB_SHA") && git push origin HEAD:gh-pages
+
+  test-site:
+    needs: publish
+    if: github.ref_name == 'develop'
+    runs-on: ubuntu-latest
+    environment:
+      name: test
+      url: https://matogen.github.io/goby-factory-test/test/
+    steps:
+      - run: echo "Published to the test site."
+
+  production:
+    needs: publish
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://matogen.github.io/goby-factory-test/
+    steps:
+      - run: echo "Published to production."

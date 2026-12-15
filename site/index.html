@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Factory test</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; color: #1f2933; background: #ffffff; }
+    </style>
+  </head>
+  <body>
+    <h1 id="greeting">Hello.</h1>
+    <p>This page exists to test Goby's delivery from request to live.</p>
+    <script type="module">
+      import { greeting } from './greeting.js';
+      document.getElementById('greeting').textContent = greeting(new URLSearchParams(location.search).get('name'));
+    </script>
+  </body>
+</html>
