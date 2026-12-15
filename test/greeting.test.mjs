@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { greeting, todayLine, copyButtonLabel, COPY_RESET_MS } from '../site/greeting.js';
@@ -28,4 +29,25 @@ test('copy button says Copied! after a copy', () => {
 
 test('copied label lasts two seconds', () => {
   assert.equal(COPY_RESET_MS, 2000);
+});
+
+function channel(hex, start) {
+  return parseInt(hex.slice(start, start + 2), 16) / 255;
+}
+
+function luminance(hex) {
+  const r = channel(hex, 1);
+  const g = channel(hex, 3);
+  const b = channel(hex, 5);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+test('page uses a dark background and light text', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const body = style.match(/body\s*\{([^}]*)\}/)[1];
+  const background = body.match(/background:\s*(#[0-9a-fA-F]{6})/)[1];
+  const color = body.match(/color:\s*(#[0-9a-fA-F]{6})/)[1];
+  assert.ok(luminance(background) < 0.15, `background ${background} should be dark`);
+  assert.ok(luminance(color) > 0.8, `text ${color} should be light`);
 });
