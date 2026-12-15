@@ -69,4 +69,9 @@ test('page has a small footer that says Made with Goby and opens goby.chat in a 
   assert.match(footer[0], /target="_blank"/);
   const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
   assert.match(style, /footer\s*\{[^}]*font-size:\s*0\.85rem/);
+  const body = style.match(/body\s*\{([^}]*)\}/)[1];
+  assert.match(body, /min-height:\s*100vh/, 'page should fill the screen so the footer can sit at the bottom');
+  assert.match(body, /display:\s*flex/, 'page should stack its parts so the footer can drop to the bottom');
+  assert.match(body, /flex-direction:\s*column/);
+  assert.match(style, /footer\s*\{[^}]*margin-top:\s*auto/, 'footer should be pushed to the bottom of the page');
 });
