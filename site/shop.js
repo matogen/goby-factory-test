@@ -46,6 +46,24 @@ export function stockFor(stock, productId) {
   return DEFAULT_STOCK;
 }
 
+function stockObject(value) {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+export function loadStock(storage) {
+  const stored = stockObject(readJson(storage, STOCK_KEY, {}));
+  const alias = stockObject(readJson(storage, 'stocks', {}));
+  const merged = { ...stored, ...alias };
+  const next = { ...merged };
+  for (const product of [...PRODUCTS, ...VOUCHER_PRODUCTS]) {
+    if (!Object.prototype.hasOwnProperty.call(next, product.id)) {
+      next[product.id] = DEFAULT_STOCK;
+    }
+  }
+  writeJson(storage, STOCK_KEY, next);
+  return next;
+}
+
 export function stockStatus(quantity) {
   const n = Math.max(0, Math.trunc(Number(quantity) || 0));
   if (n <= 0) return { label: 'Sold out', soldOut: true };
