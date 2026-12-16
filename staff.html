@@ -20,7 +20,9 @@
       </form>
       <section id="staff-area" hidden>
         <h2>Staff notes</h2>
+        <p id="staff-note-count"></p>
         <ul id="staff-notes"></ul>
+        <button type="button" id="print-notes">Print notes</button>
         <button type="button" id="sign-out">Sign out</button>
       </section>
     </main>
@@ -34,7 +36,9 @@
         form.hidden = signedIn;
         area.hidden = !signedIn;
         document.getElementById('staff-notes').innerHTML = signedIn ? STAFF_NOTES.map((n) => `<li>${n}</li>`).join('') : '';
+        document.getElementById('staff-note-count').textContent = signedIn ? `${STAFF_NOTES.length} notes` : '';
       }
+      document.getElementById('print-notes').addEventListener('click', () => { window.print(); });
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         const ok = await checkLogin(form.username.value, form.password.value);
