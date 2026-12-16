@@ -88,7 +88,7 @@ export function quote(cart, promo = '') {
     subtotalCents += lineCents;
     lines.push({ id: product.id, name: product.name, qty, priceCents: product.priceCents, lineCents });
   }
-  const code = String(promo ?? '').trim();
+  const code = String(promo ?? '').trim().toUpperCase();
   let promoError = '';
   let promoApplied = false;
   let discountCents = 0;
@@ -125,6 +125,12 @@ function dateKey(date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+function dateTimeKey(date) {
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return `${dateKey(date)} ${hours}:${minutes}`;
+}
+
 function nextNumber(orders) {
   const highest = (orders || []).reduce((max, order) => {
     const match = String(order.number || '').match(/(\d+)$/);
@@ -155,6 +161,7 @@ export function placeOrder({ cart, orders, fields, now = new Date() }) {
     deliveryCents: priced.deliveryCents,
     totalCents: priced.totalCents,
     status: 'New',
+    statusChangedAt: dateTimeKey(now),
   };
   return {
     ok: true,
@@ -169,10 +176,13 @@ export function placeOrder({ cart, orders, fields, now = new Date() }) {
 
 const NEXT_STATUS = { New: 'Packed', Packed: 'Sent', Sent: 'Sent' };
 
-export function nextStatus(orders, number) {
-  return (orders || []).map((order) => (
-    order.number === number ? { ...order, status: NEXT_STATUS[order.status] || order.status } : { ...order }
-  ));
+export function nextStatus(orders, number, now = new Date()) {
+  return (orders || []).map((order) => {
+    if (order.number !== number) return { ...order };
+    const status = NEXT_STATUS[order.status] || order.status;
+    const changed = status !== order.status;
+    return { ...order, status, statusChangedAt: changed ? dateTimeKey(now) : (order.statusChangedAt || dateTimeKey(now)) };
+  });
 }
 
 export function ordersSummary(orders) {
