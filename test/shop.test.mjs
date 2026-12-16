@@ -16,6 +16,7 @@ import {
   ordersSummary,
   toCsv,
   initials,
+  productById,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -233,4 +234,20 @@ test('shop pages are linked and say what the visitor needs to see', () => {
   assert.match(orders, /Download CSV/);
   assert.match(orders, /statusChangedAt/);
   assert.match(orders, /owner/);
+});
+
+test('each product has its own page and an unknown id is explained', () => {
+  const shop = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../site/product.html', import.meta.url), 'utf8');
+  assert.match(shop, /product\.html\?id=/);
+  assert.match(page, /We could not find that product/);
+  assert.match(page, /Back to the shop/);
+  assert.match(page, /Add to basket/);
+  assert.match(page, /id="product-name"/);
+  assert.match(page, /id="product-description"/);
+  assert.match(page, /id="product-price"/);
+  assert.match(page, /id="product-category"/);
+  assert.match(page, /class="swatch"/);
+  assert.equal(productById('mug').name, 'Mug');
+  assert.equal(productById('no-such-thing'), null);
 });
