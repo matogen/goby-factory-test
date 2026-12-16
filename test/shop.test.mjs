@@ -221,7 +221,8 @@ test('shop pages are linked and say what the visitor needs to see', () => {
   assert.match(shop, /id="search"/);
   assert.match(shop, /id="category"/);
   assert.match(shop, /id="sort"/);
-  assert.match(shop, /Add to cart/);
+  assert.match(shop, /Matogen shop/);
+  assert.match(shop, /Add to basket/);
   assert.match(cart, /Your cart is empty/);
   assert.match(cart, /href="shop\.html"/);
   assert.match(checkout, /id="full-name"/);
