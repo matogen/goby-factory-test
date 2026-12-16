@@ -139,3 +139,8 @@ test('owner view is at help.html?owner=1 and lists yes and no counts', () => {
   assert.match(helpPage, /owner=1|owner === ['"]1['"]|get\(['"]owner['"]\)/);
   assert.match(helpPage, /ownerRows/);
 });
+
+test('the help page heading is "Help centre"', () => {
+  const helpPage = readFileSync(new URL('../site/help.html', import.meta.url), 'utf8');
+  assert.match(helpPage, /<h1>Help centre<\/h1>/);
+});
