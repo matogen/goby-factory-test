@@ -14,31 +14,86 @@
     </header>
     <main>
       <h1>Help</h1>
+      <div class="controls">
+        <div>
+          <label for="help-search">Search articles</label>
+          <input id="help-search" type="search" autocomplete="off" />
+        </div>
+      </div>
+      <p id="help-empty" hidden role="status" aria-live="polite"></p>
       <div id="help-topics"></div>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { HELP_TOPICS, articlesByTopic } from './help.js';
+      import {
+        HELP_TOPICS,
+        HELP_ARTICLES,
+        articlesByTopic,
+        filterArticles,
+        emptySearchMessage,
+        highlightSegments,
+      } from './help.js';
 
       const root = document.getElementById('help-topics');
-      for (const topic of HELP_TOPICS) {
-        const section = document.createElement('section');
-        section.setAttribute('aria-labelledby', `topic-${topic.replace(/\s+/g, '-').toLowerCase()}`);
-        const heading = document.createElement('h2');
-        heading.id = `topic-${topic.replace(/\s+/g, '-').toLowerCase()}`;
-        heading.textContent = topic;
-        const list = document.createElement('ul');
-        for (const article of articlesByTopic(topic)) {
-          const item = document.createElement('li');
-          const link = document.createElement('a');
-          link.href = `help-article.html?id=${encodeURIComponent(article.id)}`;
-          link.textContent = article.title;
-          item.append(link);
-          list.append(item);
+      const empty = document.getElementById('help-empty');
+      const search = document.getElementById('help-search');
+
+      function fillHighlighted(el, text, query) {
+        el.replaceChildren();
+        for (const part of highlightSegments(text, query)) {
+          if (part.match) {
+            const mark = document.createElement('mark');
+            mark.textContent = part.text;
+            el.append(mark);
+          } else {
+            el.append(document.createTextNode(part.text));
+          }
         }
-        section.append(heading, list);
-        root.append(section);
       }
+
+      function paint() {
+        const query = search.value;
+        const matches = filterArticles(HELP_ARTICLES, query);
+        root.replaceChildren();
+        if (query.trim() && matches.length === 0) {
+          empty.hidden = false;
+          empty.textContent = emptySearchMessage(query.trim());
+          return;
+        }
+        empty.hidden = true;
+        empty.textContent = '';
+        for (const topic of HELP_TOPICS) {
+          const articles = articlesByTopic(topic).filter((article) => matches.includes(article));
+          if (!articles.length) continue;
+          const section = document.createElement('section');
+          section.setAttribute('aria-labelledby', `topic-${topic.replace(/\s+/g, '-').toLowerCase()}`);
+          const heading = document.createElement('h2');
+          heading.id = `topic-${topic.replace(/\s+/g, '-').toLowerCase()}`;
+          heading.textContent = topic;
+          const list = document.createElement('ul');
+          for (const article of articles) {
+            const item = document.createElement('li');
+            const link = document.createElement('a');
+            link.href = `help-article.html?id=${encodeURIComponent(article.id)}`;
+            fillHighlighted(link, article.title, query);
+            item.append(link);
+            if (query.trim()) {
+              const snippet = article.paragraphs.find((para) =>
+                para.toLowerCase().includes(query.trim().toLowerCase())
+              ) || article.paragraphs[0];
+              const preview = document.createElement('p');
+              fillHighlighted(preview, snippet, query);
+              item.append(preview);
+            }
+            list.append(item);
+          }
+          section.append(heading, list);
+          root.append(section);
+        }
+      }
+
+      search.addEventListener('input', paint);
+      paint();
     </script>
   </body>
 </html>
