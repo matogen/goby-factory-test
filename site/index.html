@@ -11,6 +11,16 @@
       button { color: #12141a; background: #f5f7fa; font-size: 1.125rem; padding: 0.75rem 1.25rem; min-height: 48px; }
       #last-updated { font-size: 0.75rem; font-style: italic; color: #9aa1ab; margin-top: 0.25rem; }
       footer { font-size: 0.85rem; margin-top: auto; padding: 1rem 2rem; border-top: 1px solid #c5cad3; }
+      #guestbook { margin-top: 2rem; }
+      #guestbook h2 { color: #8fbfa8; font-size: 1.25rem; }
+      #guestbook label { display: block; margin-top: 1rem; }
+      #guestbook input, #guestbook textarea { width: 100%; max-width: 32rem; box-sizing: border-box; font: inherit; color: #12141a; background: #f5f7fa; padding: 0.5rem; }
+      #guestbook .hint, #guestbook .error { margin: 0.25rem 0 0; }
+      #guestbook .error { color: #e7b3a8; min-height: 1.25rem; }
+      #guestbook-entries { list-style: none; padding: 0; }
+      #guestbook-entries li { border-top: 1px solid #2a2e38; padding: 0.75rem 0; }
+      #guestbook-entries button { font-size: 0.875rem; padding: 0.4rem 0.75rem; min-height: 44px; }
+
       footer a { color: #c5cad3; }
     </style>
   </head>
@@ -22,10 +32,27 @@
       <p id="today"></p>
       <p id="year-end"></p>
       <p>This page exists to test Goby's delivery from request to live.</p>
+
+      <section id="guestbook" aria-labelledby="guestbook-heading">
+        <h2 id="guestbook-heading">Guestbook</h2>
+        <form id="guestbook-form">
+          <label for="guest-name">Your name</label>
+          <input id="guest-name" name="name" type="text" autocomplete="name" aria-required="true" aria-describedby="guest-name-error" />
+          <p id="guest-name-error" class="error" role="alert"></p>
+          <label for="guest-message">Message</label>
+          <textarea id="guest-message" name="message" rows="4" aria-required="true" aria-describedby="guest-message-left guest-message-error"></textarea>
+          <p id="guest-message-left" class="hint" aria-live="polite">200 characters left</p>
+          <p id="guest-message-error" class="error" role="alert"></p>
+          <p><button type="submit">Sign the guestbook</button></p>
+        </form>
+        <p id="guestbook-empty">No messages yet — be the first to sign.</p>
+        <ul id="guestbook-entries"></ul>
+      </section>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
       import { greeting, todayLine, yearEndLine, lastUpdatedLine, copyButtonLabel, COPY_RESET_MS } from './greeting.js';
+      import { charactersLeft, nameError, messageError, addEntry, removeEntry, loadEntries, saveEntries, entryDate, EMPTY_ENTRIES } from './guestbook.js';
       const params = new URLSearchParams(location.search);
       const greetingEl = document.getElementById('greeting');
       greetingEl.textContent = greeting(params.get('name'));
@@ -46,6 +73,87 @@
           copyButton.textContent = copyButtonLabel(false);
         }, COPY_RESET_MS);
       });
+
+      const guestName = document.getElementById('guest-name');
+      const guestMessage = document.getElementById('guest-message');
+      const guestNameError = document.getElementById('guest-name-error');
+      const guestMessageError = document.getElementById('guest-message-error');
+      const guestLeft = document.getElementById('guest-message-left');
+      const guestList = document.getElementById('guestbook-entries');
+      const guestEmpty = document.getElementById('guestbook-empty');
+      const guestForm = document.getElementById('guestbook-form');
+
+      function showFieldError(input, errorEl, message) {
+        errorEl.textContent = message;
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+      }
+
+      function paintEntries(entries) {
+        guestList.replaceChildren();
+        guestEmpty.hidden = entries.length > 0;
+        guestEmpty.textContent = EMPTY_ENTRIES;
+        for (const entry of entries) {
+          const item = document.createElement('li');
+          const name = document.createElement('p');
+          name.textContent = entry.name;
+          const message = document.createElement('p');
+          message.textContent = entry.message;
+          const when = document.createElement('p');
+          when.textContent = entryDate(entry.writtenAt);
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.textContent = 'Remove';
+          remove.setAttribute('aria-label', `Remove message from ${entry.name}`);
+          remove.addEventListener('click', () => {
+            const next = removeEntry(loadEntries(localStorage), entry.id);
+            saveEntries(localStorage, next);
+            paintEntries(next);
+          });
+          item.append(name, message, when, remove);
+          guestList.append(item);
+        }
+      }
+
+      guestMessage.addEventListener('input', () => {
+        guestLeft.textContent = charactersLeft(guestMessage.value);
+      });
+
+      guestForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const errors = {
+          name: nameError(guestName.value),
+          message: messageError(guestMessage.value),
+        };
+        showFieldError(guestName, guestNameError, errors.name);
+        showFieldError(guestMessage, guestMessageError, errors.message);
+        if (errors.name) {
+          guestName.focus();
+          return;
+        }
+        if (errors.message) {
+          guestMessage.focus();
+          return;
+        }
+        const result = addEntry(loadEntries(localStorage), {
+          name: guestName.value,
+          message: guestMessage.value,
+          writtenAt: new Date().toISOString(),
+          id: globalThis.crypto?.randomUUID?.() || String(Date.now()),
+        });
+        if (!result.ok) return;
+        saveEntries(localStorage, result.entries);
+        guestForm.reset();
+        guestLeft.textContent = charactersLeft('');
+        showFieldError(guestName, guestNameError, '');
+        showFieldError(guestMessage, guestMessageError, '');
+        paintEntries(result.entries);
+      });
+
+      try {
+        paintEntries(loadEntries(localStorage));
+      } catch {
+        paintEntries([]);
+      }
     </script>
   </body>
 </html>
