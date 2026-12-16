@@ -29,6 +29,7 @@
         <div class="field"><label for="city">City</label><input id="city" name="city" autocomplete="address-level2" aria-describedby="city-error" /><p id="city-error" class="error" role="alert"></p></div>
         <div class="field"><label for="postal">Postal code</label><input id="postal" name="postal" inputmode="numeric" autocomplete="postal-code" aria-describedby="postal-error" /><p id="postal-error" class="error" role="alert"></p></div>
         <div class="field"><label for="promo">Promo code</label><input id="promo" name="promo" autocomplete="off" aria-describedby="promo-error" /><p id="promo-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="voucher">Voucher code</label><input id="voucher" name="voucher" autocomplete="off" placeholder="GV-7K2M-9QXD" aria-describedby="voucher-error" /><p id="voucher-error" class="error" role="alert"></p></div>
         <p id="points-balance" aria-live="polite"></p>
         <div class="field"><label for="points">Points to spend</label><input id="points" name="points" inputmode="numeric" autocomplete="off" aria-describedby="points-error" /><p id="points-error" class="error" role="alert"></p></div>
         <div id="summary" aria-live="polite" aria-label="Order totals"></div>
@@ -44,7 +45,7 @@
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { formatMoney, quote, totalsText, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY, POINTS_KEY } from './shop.js';
+      import { formatMoney, quote, totalsText, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY, POINTS_KEY, VOUCHERS_KEY } from './shop.js';
       const form = document.getElementById('checkout-form');
       const empty = document.getElementById('empty');
       const summary = document.getElementById('summary');
@@ -63,6 +64,7 @@
           postal: document.getElementById('postal').value,
           promo: document.getElementById('promo').value,
           points: document.getElementById('points').value,
+          voucher: document.getElementById('voucher').value,
         };
       }
       function pointsBalance() {
@@ -75,7 +77,8 @@
         cartLink.setAttribute('aria-label', `Cart, ${n} items`);
         const balance = pointsBalance();
         document.getElementById('points-balance').textContent = `Your points ${balance}`;
-        const priced = quote(cart, document.getElementById('promo').value, document.getElementById('points').value, balance);
+        const vouchers = readJson(localStorage, VOUCHERS_KEY, []);
+        const priced = quote(cart, document.getElementById('promo').value, document.getElementById('points').value, balance, document.getElementById('voucher').value, vouchers);
         const hasItems = priced.lines.length > 0;
         empty.hidden = hasItems;
         form.hidden = !hasItems;
@@ -87,6 +90,7 @@
         }
         document.getElementById('promo-error').textContent = priced.promoError;
         document.getElementById('points-error').textContent = priced.pointsError;
+        document.getElementById('voucher-error').textContent = priced.voucherError;
       }
       function showConfirmation(order, confirmation) {
         form.hidden = true;
@@ -111,29 +115,40 @@
         document.getElementById('order-email').textContent = confirmation;
       }
       document.getElementById('promo').addEventListener('input', paint);
+      document.getElementById('voucher').addEventListener('input', paint);
       document.getElementById('points').addEventListener('input', paint);
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         const current = values();
         const errors = fieldErrors(current);
         for (const id of fields) document.getElementById(`${id}-error`).textContent = errors[map[id]] || '';
-        const priced = quote(readJson(localStorage, CART_KEY, []), current.promo, current.points, pointsBalance());
+        const priced = quote(readJson(localStorage, CART_KEY, []), current.promo, current.points, pointsBalance(), current.voucher, readJson(localStorage, VOUCHERS_KEY, []));
         document.getElementById('promo-error').textContent = priced.promoError;
         document.getElementById('points-error').textContent = priced.pointsError;
-        if (!errors.ok || priced.promoError || priced.pointsError) return;
+        document.getElementById('voucher-error').textContent = priced.voucherError;
+        if (!errors.ok || priced.promoError || priced.pointsError || priced.voucherError) return;
         const result = placeOrder({
           cart: readJson(localStorage, CART_KEY, []),
           orders: readJson(localStorage, ORDERS_KEY, []),
           pointsBalance: pointsBalance(),
+          vouchers: readJson(localStorage, VOUCHERS_KEY, []),
           fields: current,
         });
         if (!result.ok) return;
         writeJson(localStorage, CART_KEY, result.cart);
         writeJson(localStorage, ORDERS_KEY, result.orders);
         writeJson(localStorage, POINTS_KEY, result.pointsBalance);
+        writeJson(localStorage, VOUCHERS_KEY, result.vouchers);
         count.textContent = '0';
         cartLink.setAttribute('aria-label', 'Cart, 0 items');
         showConfirmation(result.order, result.confirmation);
+      });
+      try {
+        const saved = sessionStorage.getItem('goby-shop-voucher-code');
+        if (saved) document.getElementById('voucher').value = saved;
+      } catch (e) {}
+      document.getElementById('voucher').addEventListener('input', () => {
+        try { sessionStorage.setItem('goby-shop-voucher-code', document.getElementById('voucher').value); } catch (e) {}
       });
       paint();
     </script>

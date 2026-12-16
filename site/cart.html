@@ -22,12 +22,17 @@
       <p id="empty">Your cart is empty. <a href="shop.html">Back to the shop</a></p>
       <div id="lines"></div>
       <p id="points-balance" aria-live="polite"></p>
+      <div id="voucher-wrap" hidden class="field">
+        <label for="voucher">Voucher code</label>
+        <input id="voucher" name="voucher" autocomplete="off" placeholder="GV-7K2M-9QXD" aria-describedby="voucher-error" />
+        <p id="voucher-error" class="error" role="alert"></p>
+      </div>
       <div id="totals" hidden aria-live="polite" aria-label="Cart totals"></div>
       <p id="checkout-wrap" hidden><a class="button" href="checkout.html">Checkout</a></p>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY, POINTS_KEY } from './shop.js';
+      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY, POINTS_KEY, VOUCHERS_KEY } from './shop.js';
       const empty = document.getElementById('empty');
       const lines = document.getElementById('lines');
       const totals = document.getElementById('totals');
@@ -39,9 +44,13 @@
       function paint() {
         const current = cart();
         const pointsBalance = Math.max(0, Math.trunc(Number(readJson(localStorage, POINTS_KEY, 0)) || 0));
-        const priced = quote(current, '');
+        const vouchers = readJson(localStorage, VOUCHERS_KEY, []);
+        const voucherInput = document.getElementById('voucher');
+        const voucherCode = voucherInput.value;
+        const priced = quote(current, '', 0, pointsBalance, voucherCode, vouchers);
         const n = cartCount(current);
         document.getElementById('points-balance').textContent = `Your points ${pointsBalance}`;
+        document.getElementById('voucher-error').textContent = priced.voucherError;
         count.textContent = String(n);
         cartLink.setAttribute('aria-label', `Cart, ${n} items`);
         lines.replaceChildren();
@@ -49,6 +58,7 @@
         empty.hidden = hasItems;
         totals.hidden = !hasItems;
         checkout.hidden = !hasItems;
+        document.getElementById('voucher-wrap').hidden = !hasItems;
         for (const line of priced.lines) {
           const row = document.createElement('div');
           row.className = 'line';
@@ -87,6 +97,14 @@
           totals.append(p);
         }
       }
+      document.getElementById('voucher').addEventListener('input', () => {
+        try { sessionStorage.setItem('goby-shop-voucher-code', document.getElementById('voucher').value); } catch (e) {}
+        paint();
+      });
+      try {
+        const saved = sessionStorage.getItem('goby-shop-voucher-code');
+        if (saved) document.getElementById('voucher').value = saved;
+      } catch (e) {}
       paint();
     </script>
   </body>

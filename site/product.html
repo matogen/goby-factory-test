@@ -79,6 +79,7 @@
         document.getElementById('product-name').textContent = product.name;
         document.getElementById('product-description').textContent = product.description;
         document.getElementById('product-price').textContent = formatMoney(product.priceCents);
+        if (product.voucher) document.getElementById('vat-note').textContent = 'No VAT is charged on a gift voucher.';
         document.getElementById('product-category').textContent = product.category;
         function paintRating() {
           const ratings = readJson(localStorage, RATINGS_KEY, {});
