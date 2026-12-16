@@ -30,7 +30,7 @@
         <div class="field"><label for="city">City</label><input id="city" name="city" autocomplete="address-level2" aria-describedby="city-error" /><p id="city-error" class="error" role="alert"></p></div>
         <div class="field"><label for="postal">Postal code</label><input id="postal" name="postal" inputmode="numeric" autocomplete="postal-code" aria-describedby="postal-error" /><p id="postal-error" class="error" role="alert"></p></div>
         <div class="field"><label for="promo">Promo code</label><input id="promo" name="promo" autocomplete="off" aria-describedby="promo-error" /><p id="promo-error" class="error" role="alert"></p></div>
-        <div class="field"><label for="voucher">Voucher code</label><input id="voucher" name="voucher" autocomplete="off" aria-describedby="voucher-error" /><p id="voucher-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="voucher">Voucher code</label><input id="voucher" name="voucher" autocomplete="off" placeholder="GV-7K2M-9QXD" aria-describedby="voucher-error" /><p id="voucher-error" class="error" role="alert"></p></div>
         <p id="points-balance" aria-live="polite"></p>
         <div class="field"><label for="points">Points to spend</label><input id="points" name="points" inputmode="numeric" autocomplete="off" aria-describedby="points-error" /><p id="points-error" class="error" role="alert"></p></div>
         <div id="summary" aria-live="polite" aria-label="Order totals"></div>
@@ -143,6 +143,13 @@
         count.textContent = '0';
         cartLink.setAttribute('aria-label', 'Cart, 0 items');
         showConfirmation(result.order, result.confirmation);
+      });
+      try {
+        const saved = sessionStorage.getItem('goby-shop-voucher-code');
+        if (saved) document.getElementById('voucher').value = saved;
+      } catch (e) {}
+      document.getElementById('voucher').addEventListener('input', () => {
+        try { sessionStorage.setItem('goby-shop-voucher-code', document.getElementById('voucher').value); } catch (e) {}
       });
       paint();
     </script>
