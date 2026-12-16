@@ -13,6 +13,15 @@ export function todayLine(date = new Date()) {
   return `Today is ${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 }
 
+export function yearEndLine(date = new Date()) {
+  const year = date.getFullYear();
+  const today = new Date(year, date.getMonth(), date.getDate());
+  const nextYear = new Date(year + 1, 0, 1);
+  const days = Math.round((nextYear - today) / 86400000);
+  const word = days === 1 ? 'day' : 'days';
+  return `${days} ${word} left in ${year}`;
+}
+
 export const COPY_RESET_MS = 2000;
 
 export function copyButtonLabel(copied) {
