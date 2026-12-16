@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Checkout</title>
+    <link rel="stylesheet" href="shop.css" />
+    <style>.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }</style>
+  </head>
+  <body>
+    <header>
+      <a href="index.html">Home</a>
+      <a href="shop.html">Shop</a>
+      <a class="cart-link" href="cart.html" id="cart-link">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.2 6l.4 2h12.7l-1.5 7H8.1L6.2 6zM5.2 4H2V2h4l1.2 6H20l2-8H5.2z"/></svg>
+        <span id="cart-count">0</span>
+        <span class="visually-hidden">items in cart</span>
+      </a>
+    </header>
+    <main>
+      <h1>Checkout</h1>
+      <p id="empty" hidden>Your cart is empty. <a href="shop.html">Back to the shop</a></p>
+      <form id="checkout-form">
+        <div class="field"><label for="full-name">Full name</label><input id="full-name" name="name" autocomplete="name" aria-describedby="full-name-error" /><p id="full-name-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" aria-describedby="email-error" /><p id="email-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="cellphone">Cellphone</label><input id="cellphone" name="cellphone" type="tel" inputmode="numeric" autocomplete="tel" aria-describedby="cellphone-error" /><p id="cellphone-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="street">Street</label><input id="street" name="street" autocomplete="address-line1" aria-describedby="street-error" /><p id="street-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="suburb">Suburb</label><input id="suburb" name="suburb" autocomplete="address-level3" aria-describedby="suburb-error" /><p id="suburb-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="city">City</label><input id="city" name="city" autocomplete="address-level2" aria-describedby="city-error" /><p id="city-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="postal">Postal code</label><input id="postal" name="postal" inputmode="numeric" autocomplete="postal-code" aria-describedby="postal-error" /><p id="postal-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="promo">Promo code</label><input id="promo" name="promo" autocomplete="off" aria-describedby="promo-error" /><p id="promo-error" class="error" role="alert"></p></div>
+        <div id="summary"></div>
+        <p><button type="submit">Place order</button></p>
+      </form>
+      <section id="confirmation" hidden>
+        <h2 id="order-number"></h2>
+        <div id="order-items"></div>
+        <div id="order-totals"></div>
+        <p id="order-email"></p>
+        <p><a href="shop.html">Back to the shop</a></p>
+      </section>
+    </main>
+    <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
+    <script type="module">
+      import { formatMoney, quote, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY } from './shop.js';
+      const form = document.getElementById('checkout-form');
+      const empty = document.getElementById('empty');
+      const summary = document.getElementById('summary');
+      const count = document.getElementById('cart-count');
+      const cartLink = document.getElementById('cart-link');
+      const fields = ['full-name', 'email', 'cellphone', 'street', 'suburb', 'city', 'postal'];
+      const map = { 'full-name': 'name', email: 'email', cellphone: 'cellphone', street: 'street', suburb: 'suburb', city: 'city', postal: 'postal' };
+      function values() {
+        return {
+          name: document.getElementById('full-name').value,
+          email: document.getElementById('email').value,
+          cellphone: document.getElementById('cellphone').value,
+          street: document.getElementById('street').value,
+          suburb: document.getElementById('suburb').value,
+          city: document.getElementById('city').value,
+          postal: document.getElementById('postal').value,
+          promo: document.getElementById('promo').value,
+        };
+      }
+      function paint() {
+        const cart = readJson(localStorage, CART_KEY, []);
+        const n = cart.reduce((sum, line) => sum + line.qty, 0);
+        count.textContent = String(n);
+        cartLink.setAttribute('aria-label', `Cart, ${n} items`);
+        const priced = quote(cart, document.getElementById('promo').value);
+        const hasItems = priced.lines.length > 0;
+        empty.hidden = hasItems;
+        form.hidden = !hasItems;
+        summary.replaceChildren();
+        for (const [label, cents] of [['Subtotal', priced.subtotalCents], ['Discount', priced.discountCents], ['Delivery', priced.deliveryCents], ['Total', priced.totalCents]]) {
+          const p = document.createElement('p');
+          p.textContent = `${label} ${formatMoney(cents)}`;
+          summary.append(p);
+        }
+        document.getElementById('promo-error').textContent = priced.promoError;
+      }
+      function showConfirmation(order, confirmation) {
+        form.hidden = true;
+        empty.hidden = true;
+        document.getElementById('confirmation').hidden = false;
+        document.getElementById('order-number').textContent = order.number;
+        const items = document.getElementById('order-items');
+        items.replaceChildren();
+        for (const item of order.items) {
+          const p = document.createElement('p');
+          p.textContent = `${item.name} x ${item.qty} ${formatMoney(item.lineCents)}`;
+          items.append(p);
+        }
+        const totals = document.getElementById('order-totals');
+        totals.replaceChildren();
+        for (const [label, cents] of [['Subtotal', order.subtotalCents], ['Discount', order.discountCents], ['Delivery', order.deliveryCents], ['Total', order.totalCents]]) {
+          const p = document.createElement('p');
+          p.textContent = `${label} ${formatMoney(cents)}`;
+          totals.append(p);
+        }
+        document.getElementById('order-email').textContent = confirmation;
+      }
+      document.getElementById('promo').addEventListener('input', paint);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const current = values();
+        const errors = fieldErrors(current);
+        for (const id of fields) document.getElementById(`${id}-error`).textContent = errors[map[id]] || '';
+        const priced = quote(readJson(localStorage, CART_KEY, []), current.promo);
+        document.getElementById('promo-error').textContent = priced.promoError;
+        if (!errors.ok || priced.promoError) return;
+        const result = placeOrder({
+          cart: readJson(localStorage, CART_KEY, []),
+          orders: readJson(localStorage, ORDERS_KEY, []),
+          fields: current,
+        });
+        if (!result.ok) return;
+        writeJson(localStorage, CART_KEY, result.cart);
+        writeJson(localStorage, ORDERS_KEY, result.orders);
+        count.textContent = '0';
+        cartLink.setAttribute('aria-label', 'Cart, 0 items');
+        showConfirmation(result.order, result.confirmation);
+      });
+      paint();
+    </script>
+  </body>
+</html>
