@@ -33,7 +33,7 @@
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY, POINTS_KEY, VOUCHERS_KEY } from './shop.js';
+      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY, POINTS_KEY, VOUCHERS_KEY, loadStock, stockFor } from './shop.js';
       const empty = document.getElementById('empty');
       const lines = document.getElementById('lines');
       const totals = document.getElementById('totals');
@@ -43,6 +43,11 @@
       function cart() { return readJson(localStorage, CART_KEY, []); }
       function save(next) { writeJson(localStorage, CART_KEY, next); paint(); }
       function paint() {
+        const stock = loadStock(localStorage);
+        const held = cart().map((line) => ({ ...line, qty: Math.min(line.qty, stockFor(stock, line.id)) })).filter((line) => line.qty > 0 && stockFor(stock, line.id) > 0);
+        if (JSON.stringify(held) !== JSON.stringify(cart())) {
+          writeJson(localStorage, CART_KEY, held);
+        }
         const current = cart();
         const pointsBalance = Math.max(0, Math.trunc(Number(readJson(localStorage, POINTS_KEY, 0)) || 0));
         const vouchers = readJson(localStorage, VOUCHERS_KEY, []);
@@ -72,15 +77,17 @@
           minus.textContent = '−';
           minus.setAttribute('aria-label', `Decrease ${line.name}`);
           minus.disabled = line.qty <= 1;
-          minus.addEventListener('click', () => save(changeQty(cart(), line.id, line.qty - 1)));
+          minus.addEventListener('click', () => save(changeQty(cart(), line.id, line.qty - 1, loadStock(localStorage))));
           const amount = document.createElement('span');
           amount.textContent = String(line.qty);
           amount.setAttribute('aria-label', `Quantity ${line.qty}`);
           const plus = document.createElement('button');
           plus.type = 'button';
           plus.textContent = '+';
+          const left = stockFor(loadStock(localStorage), line.id);
           plus.setAttribute('aria-label', `Increase ${line.name}`);
-          plus.addEventListener('click', () => save(changeQty(cart(), line.id, line.qty + 1)));
+          plus.disabled = line.qty >= left;
+          plus.addEventListener('click', () => save(changeQty(cart(), line.id, line.qty + 1, loadStock(localStorage))));
           const remove = document.createElement('button');
           remove.type = 'button';
           remove.textContent = 'Remove';
