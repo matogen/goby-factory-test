@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Event</title>
+    <link rel="stylesheet" href="shop.css" />
+  </head>
+  <body>
+    <header>
+      <a href="index.html">Home</a>
+      <a href="events.html">Events</a>
+    </header>
+    <main>
+      <p id="missing-event" hidden>We could not find that event. <a href="events.html">Back to events</a></p>
+      <section id="event-detail" hidden>
+        <h1 id="event-title"></h1>
+        <p id="event-when"></p>
+        <p id="countdown"></p>
+        <p id="event-place"></p>
+        <p id="event-about"></p>
+        <p id="seats-left" class="muted"></p>
+        <p id="fully-booked" hidden>Fully booked</p>
+        <p id="reservation-line" hidden></p>
+        <p>Address: <a id="event-address" href=""></a></p>
+        <button type="button" id="add-calendar">Add to calendar</button>
+        <button type="button" id="copy-link">Copy link</button>
+        <p id="copy-note" hidden>Link copied</p>
+        <button type="button" id="give-up" hidden>Give up my seats</button>
+        <form id="reserve-form">
+          <h2>Reserve a seat</h2>
+          <div class="field">
+            <label for="reserve-name">Name</label>
+            <input id="reserve-name" name="name" type="text" autocomplete="name" required />
+            <p class="error" id="reserve-name-error"></p>
+          </div>
+          <div class="field">
+            <label for="reserve-email">Email</label>
+            <input id="reserve-email" name="email" type="email" autocomplete="email" required />
+            <p class="error" id="reserve-email-error"></p>
+          </div>
+          <div class="field">
+            <label for="reserve-seats">Number of seats</label>
+            <input id="reserve-seats" name="seats" type="number" min="1" max="4" value="1" required />
+            <p class="error" id="reserve-seats-error"></p>
+          </div>
+          <button type="submit">Reserve a seat</button>
+        </form>
+        <form id="waitlist-form" hidden>
+          <h2>Join the waiting list</h2>
+          <div class="field">
+            <label for="wait-name">Name</label>
+            <input id="wait-name" name="name" type="text" autocomplete="name" required />
+            <p class="error" id="wait-name-error"></p>
+          </div>
+          <div class="field">
+            <label for="wait-email">Email</label>
+            <input id="wait-email" name="email" type="email" autocomplete="email" required />
+            <p class="error" id="wait-email-error"></p>
+          </div>
+          <button type="submit">Join the waiting list</button>
+          <p id="wait-note" hidden>You are on the waiting list.</p>
+        </form>
+        <p><a href="events.html">Back to events</a></p>
+      </section>
+    </main>
+    <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
+    <script type="module">
+      import {
+        EVENTS,
+        formatEventDate,
+        RESERVATION_KEY,
+        loadReservations,
+        seatsLeft,
+        reserveSeats,
+        giveUpSeats,
+        joinWaitingList,
+        reservationLine,
+        myHold,
+        eventAddress,
+        calendarFile,
+        countdownText,
+      } from './events.js';
+
+      const params = new URLSearchParams(window.location.search);
+      const openId = params.get('id') || '';
+      const detail = document.getElementById('event-detail');
+      const missing = document.getElementById('missing-event');
+      const reserveForm = document.getElementById('reserve-form');
+      const waitForm = document.getElementById('waitlist-form');
+      const event = EVENTS.find((item) => item.id === openId) || null;
+
+      function readState() {
+        try {
+          return loadReservations(JSON.parse(localStorage.getItem(RESERVATION_KEY) || 'null'));
+        } catch {
+          return loadReservations(null);
+        }
+      }
+      function writeState(state) {
+        localStorage.setItem(RESERVATION_KEY, JSON.stringify(state));
+      }
+      function showErrors(prefix, errors) {
+        for (const field of ['name', 'email', 'seats']) {
+          const node = document.getElementById(`${prefix}-${field}-error`);
+          if (node) node.textContent = errors?.[field] || '';
+        }
+      }
+      function paint() {
+        if (!event) {
+          missing.hidden = false;
+          detail.hidden = true;
+          document.title = 'Event';
+          return;
+        }
+        const state = readState();
+        const left = seatsLeft(event, state);
+        const line = reservationLine(event, state);
+        const mine = myHold(event, state);
+        const waiting = (state.waiting || []).some((row) => row.eventId === event.id);
+        const address = eventAddress(event.id);
+        missing.hidden = true;
+        detail.hidden = false;
+        document.title = event.name;
+        document.getElementById('event-title').textContent = event.name;
+        document.getElementById('event-when').textContent = `${formatEventDate(event.date)} at ${event.startTime}`;
+        document.getElementById('event-place').textContent = `${event.venue}, ${event.city}`;
+        document.getElementById('event-about').textContent = event.description;
+        document.getElementById('seats-left').textContent = left === 1 ? '1 seat left' : `${left} seats left`;
+        document.getElementById('fully-booked').hidden = left > 0;
+        document.getElementById('reservation-line').hidden = !line;
+        document.getElementById('reservation-line').textContent = line;
+        document.getElementById('give-up').hidden = !mine;
+        reserveForm.hidden = left === 0 || Boolean(mine);
+        waitForm.hidden = left > 0;
+        document.getElementById('wait-note').hidden = !waiting;
+        const link = document.getElementById('event-address');
+        link.setAttribute('href', `event.html?id=${encodeURIComponent(event.id)}`);
+        link.textContent = address;
+        document.getElementById('countdown').textContent = countdownText(event, new Date());
+      }
+      let copyTimer = 0;
+      async function copyAddress() {
+        const address = document.getElementById('event-address').textContent;
+        const note = document.getElementById('copy-note');
+        try {
+          await navigator.clipboard.writeText(address);
+        } catch {
+          const field = document.createElement('textarea');
+          field.value = address;
+          document.body.append(field);
+          field.select();
+          document.execCommand('copy');
+          field.remove();
+        }
+        note.hidden = false;
+        note.textContent = 'Link copied';
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => { note.hidden = true; }, 2000);
+      }
+      document.getElementById('copy-link').addEventListener('click', copyAddress);
+      document.getElementById('add-calendar').addEventListener('click', () => {
+        if (!event) return;
+        const blob = new Blob([calendarFile(event)], { type: 'text/calendar' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${event.id}.ics`;
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+      setInterval(() => {
+        if (event) document.getElementById('countdown').textContent = countdownText(event, new Date());
+      }, 60000);
+      reserveForm.addEventListener('submit', (submitEvent) => {
+        submitEvent.preventDefault();
+        const result = reserveSeats(readState(), event, {
+          name: document.getElementById('reserve-name').value,
+          email: document.getElementById('reserve-email').value,
+          seats: document.getElementById('reserve-seats').value,
+        });
+        showErrors('reserve', result.errors);
+        if (!result.ok) return;
+        writeState(result.state);
+        reserveForm.reset();
+        paint();
+      });
+      waitForm.addEventListener('submit', (submitEvent) => {
+        submitEvent.preventDefault();
+        const result = joinWaitingList(readState(), event, {
+          name: document.getElementById('wait-name').value,
+          email: document.getElementById('wait-email').value,
+        });
+        showErrors('wait', result.errors);
+        if (!result.ok) return;
+        writeState(result.state);
+        waitForm.reset();
+        paint();
+      });
+      document.getElementById('give-up').addEventListener('click', () => {
+        writeState(giveUpSeats(readState(), openId));
+        paint();
+      });
+      paint();
+    </script>
+  </body>
+</html>
