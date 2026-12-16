@@ -13,9 +13,9 @@ test('refuses a wrong password and empty fields', async () => {
   assert.equal(await checkLogin('', '', expected), false);
 });
 
-test('has three staff notes including the returns note', () => {
-  assert.equal(STAFF_NOTES.length, 3);
-  assert.equal(STAFF_NOTES[2], 'Returns are accepted within 30 days.');
+test('has four staff notes including the vouchers note', () => {
+  assert.equal(STAFF_NOTES.length, 4);
+  assert.equal(STAFF_NOTES[3], 'Vouchers cannot be refunded for cash.');
 });
 
 const staffPage = readFileSync(new URL('../site/staff.html', import.meta.url), 'utf8');
@@ -26,6 +26,14 @@ test('shows how many notes there are above the list', () => {
   const countPos = staffPage.indexOf('id="staff-note-count"');
   const listPos = staffPage.indexOf('id="staff-notes"');
   assert.ok(countPos < listPos);
+});
+
+test('shows today\'s date above the notes in same style as site', () => {
+  assert.match(staffPage, /id="today"/);
+  const todayPos = staffPage.indexOf('id="today"');
+  const countPos = staffPage.indexOf('id="staff-note-count"');
+  assert.ok(todayPos < countPos, 'date paragraph should appear above note count');
+  assert.match(staffPage, /from ['"].*greeting\.js['"]/);
 });
 
 test('has a Print notes button under the list', () => {
