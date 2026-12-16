@@ -40,7 +40,11 @@
         <p id="already" role="alert" hidden></p>
         <section id="confirmation" hidden aria-labelledby="confirmation-text">
           <h2 id="confirmation-text" tabindex="-1"></h2>
-          <p><button type="button" id="cancel-booking">Cancel this booking</button></p>
+          <p>
+            <button type="button" id="reschedule-booking">Reschedule</button>
+            <button type="button" id="cancel-booking">Cancel this booking</button>
+          </p>
+          <p id="reschedule-prompt" hidden tabindex="-1">Pick another free time. Your name, email and topic stay the same.</p>
         </section>
         <div id="days"></div>
         <form id="booking-form" hidden novalidate>
@@ -92,6 +96,7 @@
         alreadyBookedLine,
         bookSlot,
         cancelBooking,
+        rescheduleBooking,
         bookingsCsv,
         bookingsInTimeOrder,
         dayFilterButtons,
@@ -120,6 +125,8 @@
       const topicErrorEl = document.getElementById('book-topic-error');
       const topicLeft = document.getElementById('book-topic-left');
       let chosenSlot = null;
+      let rescheduling = false;
+      const reschedulePrompt = document.getElementById('reschedule-prompt');
 
       function state() {
         return loadState(localStorage);
@@ -162,14 +169,35 @@
               button.setAttribute('aria-label', `${dayHeading(day)} at ${time}, Booked`);
             } else {
               button.textContent = time;
-              button.setAttribute('aria-label', `Book ${dayHeading(day)} at ${time}`);
-              button.addEventListener('click', () => pickSlot(key, time, dayHeading(day)));
+              button.setAttribute('aria-label', rescheduling ? `Move your booking to ${dayHeading(day)} at ${time}` : `Book ${dayHeading(day)} at ${time}`);
+              button.addEventListener('click', () => (
+                rescheduling ? moveSlot(key, time) : pickSlot(key, time, dayHeading(day))
+              ));
             }
             slots.append(button);
           }
           section.append(heading, slots);
           daysEl.append(section);
         }
+      }
+
+      function moveSlot(date, time) {
+        const current = state();
+        const result = rescheduleBooking(current, current.mine, date, time);
+        if (!result.ok) {
+          already.hidden = false;
+          already.textContent = result.message;
+          already.focus?.();
+          return;
+        }
+        saveState(localStorage, result.state);
+        rescheduling = false;
+        reschedulePrompt.hidden = true;
+        already.hidden = true;
+        form.hidden = true;
+        paintConfirmation(result.state);
+        paintDays();
+        confirmationText.focus();
       }
 
       function pickSlot(date, time, heading) {
@@ -271,10 +299,21 @@
         confirmationText.focus();
       });
 
+      document.getElementById('reschedule-booking').addEventListener('click', () => {
+        rescheduling = true;
+        form.hidden = true;
+        already.hidden = true;
+        reschedulePrompt.hidden = false;
+        paintDays();
+        reschedulePrompt.focus();
+      });
+
       document.getElementById('cancel-booking').addEventListener('click', () => {
         const current = state();
         const next = cancelBooking(current, current.mine);
         saveState(localStorage, next);
+        rescheduling = false;
+        reschedulePrompt.hidden = true;
         already.hidden = true;
         paintConfirmation(next);
         paintDays();
