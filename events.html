@@ -8,6 +8,11 @@
     <style>
       label[for="this-month"] { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
       #this-month { width: 1.25rem; min-height: 1.25rem; }
+      table { width: 100%; border-collapse: collapse; margin: 1rem 0 2rem; }
+      th, td { text-align: left; padding: 0.6rem 0.5rem; border-bottom: 1px solid #2a2e38; }
+      th { color: #8fbfa8; }
+      button.linkish { background: transparent; color: #8fbfa8; padding: 0; min-height: 44px; text-decoration: underline; }
+      #move-note { color: #e7b3a8; }
     </style>
   </head>
   <body>
@@ -16,7 +21,8 @@
       <a href="events.html">Events</a>
     </header>
     <main>
-      <h1>Events</h1>
+      <h1 id="page-title">Events</h1>
+      <div id="visitor-events">
       <div class="controls">
         <div>
           <label for="city">City</label>
@@ -33,21 +39,180 @@
       </div>
       <p id="empty-events" hidden>No events match.</p>
       <div id="events" class="grid"></div>
+      <section id="event-detail" hidden>
+        <h2 id="event-title"></h2>
+        <p id="event-when"></p>
+        <p id="event-place"></p>
+        <p id="event-about"></p>
+        <p id="countdown"></p>
+        <p>
+          <button type="button" id="add-calendar">Add to calendar</button>
+          <button type="button" id="copy-link">Copy link</button>
+        </p>
+        <p id="copy-note" hidden>Link copied</p>
+        <p id="seats-left" class="muted"></p>
+        <p>Address: <a id="event-address" href=""></a></p>
+        <p id="fully-booked" hidden>Fully booked</p>
+        <p id="reservation-line" hidden></p>
+        <button type="button" id="give-up" hidden>Give up my seats</button>
+        <form id="reserve-form">
+          <h3>Reserve a seat</h3>
+          <div class="field">
+            <label for="reserve-name">Name</label>
+            <input id="reserve-name" name="name" type="text" autocomplete="name" required />
+            <p class="error" id="reserve-name-error"></p>
+          </div>
+          <div class="field">
+            <label for="reserve-email">Email</label>
+            <input id="reserve-email" name="email" type="email" autocomplete="email" required />
+            <p class="error" id="reserve-email-error"></p>
+          </div>
+          <div class="field">
+            <label for="reserve-seats">Number of seats</label>
+            <input id="reserve-seats" name="seats" type="number" min="1" max="4" value="1" required />
+            <p class="error" id="reserve-seats-error"></p>
+          </div>
+          <button type="submit">Reserve a seat</button>
+        </form>
+        <form id="waitlist-form" hidden>
+          <h3>Join the waiting list</h3>
+          <div class="field">
+            <label for="wait-name">Name</label>
+            <input id="wait-name" name="name" type="text" autocomplete="name" required />
+            <p class="error" id="wait-name-error"></p>
+          </div>
+          <div class="field">
+            <label for="wait-email">Email</label>
+            <input id="wait-email" name="email" type="email" autocomplete="email" required />
+            <p class="error" id="wait-email-error"></p>
+          </div>
+          <button type="submit">Join the waiting list</button>
+          <p id="wait-note" hidden>You are on the waiting list.</p>
+        </form>
+        <p><button type="button" id="close-detail">Back to events</button></p>
+      </section>
+      </div>
+      <section id="organiser-view" hidden>
+        <table id="organiser-events">
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Seats reserved / total</th>
+              <th>Waiting list</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <section id="organiser-detail" hidden>
+          <h2 id="organiser-event-name"></h2>
+          <h3>Guests</h3>
+          <p id="guests-empty">No guests yet.</p>
+          <table id="guests">
+            <thead>
+              <tr><th>Name</th><th>Email</th><th>Seats</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p><button type="button" id="download-guests">Download guest list (CSV)</button></p>
+          <h3>Waiting list</h3>
+          <p id="waiting-empty">Nobody is waiting.</p>
+          <ol id="waiting"></ol>
+          <p><button type="button" id="move-waiter">Move first in waiting list to guests</button></p>
+          <p id="move-note" hidden>No seats are free.</p>
+        </section>
+      </section>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { EVENTS, upcomingEvents, eventCities, formatEventDate } from './events.js';
+      import {
+        EVENTS,
+        upcomingEvents,
+        eventCities,
+        formatEventDate,
+        RESERVATION_KEY,
+        loadReservations,
+        seatsLeft,
+        reserveSeats,
+        giveUpSeats,
+        joinWaitingList,
+        reservationLine,
+        myHold,
+        calendarFile,
+        countdownText,
+        eventRows,
+        guestsFor,
+        waitingFor,
+        guestListCsv,
+        moveFirstWaiterToGuests,
+        eventAddress,
+      } from './events.js';
       const citySelect = document.getElementById('city');
       const thisMonth = document.getElementById('this-month');
       const list = document.getElementById('events');
       const empty = document.getElementById('empty-events');
+      const detail = document.getElementById('event-detail');
+      const reserveForm = document.getElementById('reserve-form');
+      const waitForm = document.getElementById('waitlist-form');
+      let openId = '';
+      let countdownTimer = 0;
+      let copyTimer = 0;
+
+      function readState() {
+        try {
+          return loadReservations(JSON.parse(localStorage.getItem(RESERVATION_KEY) || 'null'));
+        } catch {
+          return loadReservations(null);
+        }
+      }
+      function writeState(state) {
+        localStorage.setItem(RESERVATION_KEY, JSON.stringify(state));
+      }
+      function eventById(id) {
+        return EVENTS.find((event) => event.id === id);
+      }
       for (const city of eventCities(EVENTS)) {
         const option = document.createElement('option');
         option.value = city;
         option.textContent = city;
         citySelect.append(option);
       }
+      function paintDetail() {
+        const event = eventById(openId);
+        if (!event) {
+          detail.hidden = true;
+          return;
+        }
+        const state = readState();
+        const left = seatsLeft(event, state);
+        const line = reservationLine(event, state);
+        const mine = myHold(event, state);
+        const waiting = (state.waiting || []).some((row) => row.eventId === event.id);
+        detail.hidden = false;
+        document.getElementById('event-title').textContent = event.name;
+        document.getElementById('event-when').textContent = `${formatEventDate(event.date)} at ${event.startTime}`;
+        document.getElementById('event-place').textContent = `${event.venue}, ${event.city}`;
+        document.getElementById('event-about').textContent = event.description;
+        document.getElementById('countdown').textContent = countdownText(event, new Date());
+        clearInterval(countdownTimer);
+        countdownTimer = setInterval(() => {
+          const current = eventById(openId);
+          if (current) document.getElementById('countdown').textContent = countdownText(current, new Date());
+        }, 60000);
+        document.getElementById('seats-left').textContent = left === 1 ? '1 seat left' : `${left} seats left`;
+        const address = eventAddress(event.id);
+        const addressLink = document.getElementById('event-address');
+        addressLink.href = `event.html?id=${encodeURIComponent(event.id)}`;
+        addressLink.textContent = address;
+        document.getElementById('fully-booked').hidden = left > 0;
+        document.getElementById('reservation-line').hidden = !line;
+        document.getElementById('reservation-line').textContent = line;
+        document.getElementById('give-up').hidden = !mine;
+        reserveForm.hidden = left === 0 || Boolean(mine);
+        waitForm.hidden = left > 0;
+        document.getElementById('wait-note').hidden = !waiting;
+      }
       function paint() {
+        const state = readState();
         const shown = upcomingEvents(EVENTS, new Date(), {
           city: citySelect.value,
           thisMonth: thisMonth.checked,
@@ -55,8 +220,13 @@
         list.replaceChildren();
         empty.hidden = shown.length > 0;
         for (const event of shown) {
-          const card = document.createElement('article');
+          const card = document.createElement('a');
           card.className = 'card';
+          card.href = `event.html?id=${encodeURIComponent(event.id)}`;
+          card.style.textAlign = 'left';
+          card.style.color = 'inherit';
+          card.style.textDecoration = 'none';
+          const left = seatsLeft(event, state);
           const title = document.createElement('h2');
           title.textContent = event.name;
           const when = document.createElement('p');
@@ -67,14 +237,185 @@
           about.textContent = event.description;
           const seats = document.createElement('p');
           seats.className = 'muted';
-          seats.textContent = `${event.seats} seats available`;
+          seats.textContent = left === 1 ? '1 seat left' : `${left} seats left`;
           card.append(title, when, place, about, seats);
           list.append(card);
         }
+        paintDetail();
       }
+      function showErrors(prefix, errors) {
+        for (const field of ['name', 'email', 'seats']) {
+          const node = document.getElementById(`${prefix}-${field}-error`);
+          if (node) node.textContent = errors?.[field] || '';
+        }
+      }
+      reserveForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const item = eventById(openId);
+        const result = reserveSeats(readState(), item, {
+          name: document.getElementById('reserve-name').value,
+          email: document.getElementById('reserve-email').value,
+          seats: document.getElementById('reserve-seats').value,
+        });
+        showErrors('reserve', result.errors);
+        if (!result.ok) return;
+        writeState(result.state);
+        reserveForm.reset();
+        paint();
+      });
+      waitForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const item = eventById(openId);
+        const result = joinWaitingList(readState(), item, {
+          name: document.getElementById('wait-name').value,
+          email: document.getElementById('wait-email').value,
+        });
+        showErrors('wait', result.errors);
+        if (!result.ok) return;
+        writeState(result.state);
+        waitForm.reset();
+        paint();
+      });
+      document.getElementById('give-up').addEventListener('click', () => {
+        writeState(giveUpSeats(readState(), openId));
+        paint();
+      });
+      document.getElementById('close-detail').addEventListener('click', () => {
+        openId = '';
+        detail.hidden = true;
+        clearInterval(countdownTimer);
+      });
+      document.getElementById('add-calendar').addEventListener('click', () => {
+        const item = eventById(openId);
+        if (!item) return;
+        const blob = new Blob([calendarFile(item)], { type: 'text/calendar' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${item.id}.ics`;
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+      document.getElementById('copy-link').addEventListener('click', async () => {
+        const item = eventById(openId);
+        if (!item) return;
+        const address = eventAddress(item.id);
+        const note = document.getElementById('copy-note');
+        try {
+          await navigator.clipboard.writeText(address);
+        } catch {
+          const field = document.createElement('textarea');
+          field.value = address;
+          document.body.append(field);
+          field.select();
+          document.execCommand('copy');
+          field.remove();
+        }
+        note.hidden = false;
+        note.textContent = 'Link copied';
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => { note.hidden = true; }, 2000);
+      });
       citySelect.addEventListener('change', paint);
       thisMonth.addEventListener('change', paint);
-      paint();
+      const params = new URLSearchParams(location.search);
+      const ownerMode = params.get('owner') === '1';
+      const organiserView = document.getElementById('organiser-view');
+      const organiserBody = document.querySelector('#organiser-events tbody');
+      const organiserDetail = document.getElementById('organiser-detail');
+      let ownerOpenId = '';
+
+      function paintOrganiserDetail() {
+        const event = eventById(ownerOpenId);
+        if (!event) {
+          organiserDetail.hidden = true;
+          return;
+        }
+        const state = readState();
+        const guests = guestsFor(event, state);
+        const waiting = waitingFor(event, state);
+        organiserDetail.hidden = false;
+        document.getElementById('organiser-event-name').textContent = event.name;
+        const guestBody = document.querySelector('#guests tbody');
+        guestBody.replaceChildren();
+        for (const guest of guests) {
+          const row = document.createElement('tr');
+          for (const value of [guest.name, guest.email, String(guest.seats)]) {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.append(cell);
+          }
+          guestBody.append(row);
+        }
+        document.getElementById('guests-empty').hidden = guests.length > 0;
+        document.getElementById('guests').hidden = guests.length === 0;
+        const list = document.getElementById('waiting');
+        list.replaceChildren();
+        for (const person of waiting) {
+          const item = document.createElement('li');
+          item.textContent = `${person.name} (${person.email})`;
+          list.append(item);
+        }
+        document.getElementById('waiting-empty').hidden = waiting.length > 0;
+        const free = seatsLeft(event, state) > 0 && waiting.length > 0;
+        document.getElementById('move-waiter').hidden = !free;
+        document.getElementById('move-note').hidden = !(waiting.length > 0 && seatsLeft(event, state) < 1);
+      }
+      function paintOrganiser() {
+        const state = readState();
+        organiserBody.replaceChildren();
+        for (const row of eventRows(EVENTS, state)) {
+          const tr = document.createElement('tr');
+          const name = document.createElement('td');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'linkish';
+          button.textContent = row.name;
+          button.addEventListener('click', () => {
+            ownerOpenId = row.id;
+            paintOrganiserDetail();
+            organiserDetail.scrollIntoView({ block: 'nearest' });
+          });
+          name.append(button);
+          const seats = document.createElement('td');
+          seats.textContent = `${row.reserved} / ${row.total}`;
+          const waiting = document.createElement('td');
+          waiting.textContent = String(row.waiting);
+          tr.append(name, seats, waiting);
+          organiserBody.append(tr);
+        }
+        paintOrganiserDetail();
+      }
+      document.getElementById('download-guests').addEventListener('click', () => {
+        const event = eventById(ownerOpenId);
+        if (!event) return;
+        const file = new Blob([guestListCsv(event, readState())], { type: 'text/csv' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = 'guest-list.csv';
+        link.click();
+        URL.revokeObjectURL(link.href);
+      });
+      document.getElementById('move-waiter').addEventListener('click', () => {
+        const event = eventById(ownerOpenId);
+        if (!event) return;
+        const result = moveFirstWaiterToGuests(readState(), event);
+        if (!result.ok) return;
+        writeState(result.state);
+        paintOrganiser();
+      });
+
+      if (ownerMode) {
+        document.getElementById('visitor-events').hidden = true;
+        organiserView.hidden = false;
+        document.getElementById('page-title').textContent = 'Organiser view';
+        document.title = 'Organiser view';
+        paintOrganiser();
+      } else {
+        const linked = params.get('event');
+        if (linked && eventById(linked)) openId = linked;
+        paint();
+      }
     </script>
   </body>
 </html>
