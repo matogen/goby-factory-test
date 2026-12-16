@@ -100,6 +100,7 @@ function readableReview(review) {
     text: review.text,
     stars: Number(review.stars),
     writtenAt: review.writtenAt,
+    hidden: Boolean(review.hidden),
   };
 }
 
@@ -117,4 +118,36 @@ export function loadReviews(storage) {
 
 export function saveReviews(storage, reviews) {
   storage.setItem(REVIEWS_KEY, JSON.stringify(reviews));
+}
+
+export const PAGE_SIZE = 3;
+
+export function reviewsForProduct(reviews, productId) {
+  return (Array.isArray(reviews) ? reviews : []).filter((review) => (
+    review?.productId === productId && !review.hidden
+  ));
+}
+
+export function sortReviews(reviews, sort) {
+  const list = Array.isArray(reviews) ? [...reviews] : [];
+  if (sort === 'highest') {
+    list.sort((a, b) => b.stars - a.stars || String(b.writtenAt).localeCompare(String(a.writtenAt)));
+  } else if (sort === 'lowest') {
+    list.sort((a, b) => a.stars - b.stars || String(b.writtenAt).localeCompare(String(a.writtenAt)));
+  } else {
+    list.sort((a, b) => String(b.writtenAt).localeCompare(String(a.writtenAt)));
+  }
+  return list;
+}
+
+export function visibleReviews(reviews, limit) {
+  const list = Array.isArray(reviews) ? reviews : [];
+  const cap = Number(limit);
+  if (!Number.isFinite(cap) || cap < 0) return [];
+  return list.slice(0, cap);
+}
+
+export function moreReviewsRemain(reviews, limit) {
+  const list = Array.isArray(reviews) ? reviews : [];
+  return list.length > Number(limit);
 }
