@@ -78,11 +78,12 @@ test('page uses a dark background, soft grey words and a soft green greeting', (
   assert.ok(green < 210 && red > 80, `heading ${heading} should be a soft green, not neon`);
 });
 
-test('page has a small footer that says Made with Goby and opens goby.chat in a new tab', () => {
+test('page has a small footer that says Built with Goby and opens goby.chat in a new tab', () => {
   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
   const footer = html.match(/<footer[\s\S]*?<\/footer>/);
   assert.ok(footer, 'page should have a footer at the bottom');
-  assert.match(footer[0], /Made with Goby/);
+  assert.match(footer[0], /Built with Goby/);
+  assert.doesNotMatch(footer[0], /Made with Goby/);
   assert.match(footer[0], /href="https:\/\/goby\.chat"/);
   assert.match(footer[0], /target="_blank"/);
   const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
