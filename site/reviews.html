@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reviews for us</title>
+    <link rel="stylesheet" href="shop.css" />
+    <style>.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }</style>
+  </head>
+  <body>
+    <header>
+      <a href="index.html">Home</a>
+      <a href="shop.html">Shop</a>
+      <a href="help.html">Help</a>
+      <a class="cart-link" href="cart.html" id="cart-link">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.2 6l.4 2h12.7l-1.5 7H8.1L6.2 6zM5.2 4H2V2h4l1.2 6H20l2-8H5.2z"/></svg>
+        <span id="cart-count">0</span>
+        <span class="visually-hidden">items in cart</span>
+      </a>
+    </header>
+    <main>
+      <h1>Reviews for us</h1>
+      <p id="locked">This page is for the shop owner.</p>
+      <div id="owner" hidden>
+        <div class="controls">
+          <div>
+            <label for="review-filter">Filter by product</label>
+            <select id="review-filter">
+              <option value="">All products</option>
+            </select>
+          </div>
+        </div>
+        <p><button type="button" id="download-csv">Download CSV</button></p>
+        <p id="reviews-empty" hidden>No reviews yet.</p>
+        <div style="overflow-x:auto">
+          <table>
+            <caption class="visually-hidden">All reviews, newest first</caption>
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">Name</th>
+                <th scope="col">Stars</th>
+                <th scope="col">Date</th>
+                <th scope="col">Text</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody id="owner-reviews"></tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+    <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
+    <script type="module">
+      import { cartCount, CART_KEY, readJson } from './shop.js';
+      import {
+        loadReviews,
+        saveReviews,
+        ownerReviews,
+        setReviewHidden,
+        reviewsToCsv,
+        reviewProductName,
+        reviewDate,
+      } from './reviews.js';
+
+      const count = document.getElementById('cart-count');
+      const n = cartCount(readJson(localStorage, CART_KEY, []));
+      count.textContent = String(n);
+      document.getElementById('cart-link').setAttribute('aria-label', `Cart, ${n} items`);
+
+      const ownerMode = new URLSearchParams(location.search).get('owner') === '1';
+      document.getElementById('locked').hidden = ownerMode;
+      document.getElementById('owner').hidden = !ownerMode;
+
+      const filter = document.getElementById('review-filter');
+      const body = document.getElementById('owner-reviews');
+      const empty = document.getElementById('reviews-empty');
+
+      function paint() {
+        const reviews = loadReviews(localStorage);
+        const selected = filter.value;
+        const products = [...new Map(reviews.map((review) => [review.productId, reviewProductName(review.productId)])).entries()]
+          .sort((a, b) => a[1].localeCompare(b[1]));
+        filter.replaceChildren();
+        const all = document.createElement('option');
+        all.value = '';
+        all.textContent = 'All products';
+        filter.append(all);
+        for (const [id, name] of products) {
+          const option = document.createElement('option');
+          option.value = id;
+          option.textContent = name;
+          filter.append(option);
+        }
+        filter.value = products.some(([id]) => id === selected) ? selected : '';
+        const rows = ownerReviews(reviews, filter.value);
+        empty.hidden = rows.length > 0;
+        body.replaceChildren();
+        for (const review of rows) {
+          const tr = document.createElement('tr');
+          const product = reviewProductName(review.productId);
+          const cells = [product, review.name, String(review.stars), reviewDate(review.writtenAt), review.text];
+          cells.forEach((value, index) => {
+            const td = document.createElement('td');
+            td.textContent = value;
+            if (index === 2) td.setAttribute('aria-label', `${review.stars} stars`);
+            tr.append(td);
+          });
+          const action = document.createElement('td');
+          if (review.hidden) {
+            const mark = document.createElement('span');
+            mark.textContent = 'Hidden';
+            action.append(mark, document.createTextNode(' '));
+          }
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = review.hidden ? 'Show again' : 'Hide';
+          button.setAttribute('aria-label', `${button.textContent} review by ${review.name} for ${product}`);
+          button.addEventListener('click', () => {
+            saveReviews(localStorage, setReviewHidden(loadReviews(localStorage), review.id, !review.hidden));
+            paint();
+          });
+          action.append(button);
+          tr.append(action);
+          body.append(tr);
+        }
+      }
+
+      filter.addEventListener('change', paint);
+      document.getElementById('download-csv').addEventListener('click', () => {
+        const csv = reviewsToCsv(loadReviews(localStorage));
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'reviews.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+      if (ownerMode) paint();
+    </script>
+  </body>
+</html>

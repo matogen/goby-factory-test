@@ -18,6 +18,10 @@ import {
   visibleReviews,
   moreReviewsRemain,
   PAGE_SIZE,
+  ownerReviews,
+  setReviewHidden,
+  reviewsToCsv,
+  reviewProductName,
 } from '../site/reviews.js';
 import { ratingFor } from '../site/shop.js';
 
@@ -197,4 +201,66 @@ test('the product page lists reviews under the form with sort and Show more', ()
   assert.match(page, />Highest rating</);
   assert.match(page, /id="review-more"/);
   assert.match(page, /Show more/);
+});
+
+test('the owner table lists every review newest first and can filter by product', () => {
+  const list = [
+    sample('old', 'mug', 3, '2026-01-01T00:00:00.000Z'),
+    sample('new', 'cap', 5, '2026-12-02T00:00:00.000Z'),
+    sample('mid', 'mug', 4, '2026-06-01T00:00:00.000Z', { hidden: true }),
+  ];
+  const all = ownerReviews(list, '');
+  assert.deepEqual(all.map((review) => review.id), ['new', 'mid', 'old']);
+  assert.equal(reviewProductName('mug'), 'Mug');
+  assert.equal(all[1].hidden, true);
+  assert.deepEqual(ownerReviews(list, 'mug').map((review) => review.id), ['mid', 'old']);
+});
+
+test('Hide keeps the review in the owner table and off the product page until Show again', () => {
+  const list = [sample('r1', 'mug', 4, '2026-12-01T00:00:00.000Z')];
+  const hidden = setReviewHidden(list, 'r1', true);
+  assert.equal(hidden[0].hidden, true);
+  assert.equal(reviewsForProduct(hidden, 'mug').length, 0);
+  assert.equal(ownerReviews(hidden, '')[0].id, 'r1');
+  const shown = setReviewHidden(hidden, 'r1', false);
+  assert.equal(shown[0].hidden, false);
+  assert.equal(reviewsForProduct(shown, 'mug').length, 1);
+  const edited = saveReview(hidden, {
+    id: 'r9',
+    productId: 'mug',
+    name: 'Ada',
+    text: longEnough,
+    writtenAt: '2026-12-03T00:00:00.000Z',
+  }, { mug: 4 });
+  assert.equal(edited.reviews[0].hidden, true);
+});
+
+test('Download CSV uses product, name, stars, date, text and hidden', () => {
+  const list = [
+    sample('r1', 'mug', 4, '2026-12-01T00:00:00.000Z', { name: 'Ada, Lovelace', text: 'A lovely mug, truly.', hidden: true }),
+  ];
+  const csv = reviewsToCsv(list);
+  const [header, row] = csv.split('\n');
+  assert.equal(header, 'product,name,stars,date,text,hidden');
+  assert.equal(row, 'Mug,"Ada, Lovelace",4,"Tuesday, 1 December 2026","A lovely mug, truly.",yes');
+});
+
+test('reviews.html is the owner table with a product filter, Hide and Download CSV', () => {
+  const page = readFileSync(new URL('../site/reviews.html', import.meta.url), 'utf8');
+  assert.match(page, /owner/);
+  assert.match(page, /id="review-filter"/);
+  assert.match(page, /id="owner-reviews"/);
+  assert.match(page, /Hide/);
+  assert.match(page, /Show again/);
+  assert.match(page, /Hidden/);
+  assert.match(page, /Download CSV/);
+  assert.match(page, /reviewsToCsv/);
+  const filterAt = page.indexOf('id="review-filter"');
+  const tableAt = page.indexOf('id="owner-reviews"');
+  assert.ok(filterAt > 0 && tableAt > filterAt);
+  assert.match(page, /<th[^>]*>Product</);
+  assert.match(page, /<th[^>]*>Name</);
+  assert.match(page, /<th[^>]*>Stars</);
+  assert.match(page, /<th[^>]*>Date</);
+  assert.match(page, /<th[^>]*>Text</);
 });
