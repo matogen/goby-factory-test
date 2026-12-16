@@ -1,0 +1,120 @@
+import { dateLine } from './greeting.js';
+import { ratingFor, setRating } from './shop.js';
+
+export const NAME_LIMIT = 40;
+export const REVIEW_MIN = 20;
+export const REVIEW_MAX = 500;
+export const REVIEWS_KEY = 'goby-shop-reviews';
+
+export function charactersLeft(text) {
+  const raw = typeof text === 'string' ? text : '';
+  const left = REVIEW_MAX - raw.length;
+  const count = Math.abs(left);
+  const word = count === 1 ? 'character' : 'characters';
+  if (left < 0) return `${count} ${word} over`;
+  return `${left} ${word} left`;
+}
+
+export function reviewNameError(name) {
+  const text = typeof name === 'string' ? name : '';
+  if (text.length > NAME_LIMIT) return 'Your name must be 40 characters or fewer.';
+  if (!text.trim()) return 'Please enter your name.';
+  return '';
+}
+
+export function reviewTextError(text) {
+  const raw = typeof text === 'string' ? text : '';
+  if (raw.length > REVIEW_MAX) return 'Your review must be 500 characters or fewer.';
+  const trimmed = raw.trim();
+  if (!trimmed) return 'Please write your review.';
+  if (trimmed.length < REVIEW_MIN) return 'Your review must be at least 20 characters.';
+  return '';
+}
+
+export function reviewStarsError(stars) {
+  const n = Number(stars);
+  if (!Number.isInteger(n) || n < 1 || n > 5) return 'Please choose a rating from 1 to 5.';
+  return '';
+}
+
+export function reviewFor(reviews, productId) {
+  const found = (Array.isArray(reviews) ? reviews : []).find((review) => review?.productId === productId);
+  return found || null;
+}
+
+export function reviewDate(writtenAt, date) {
+  return dateLine(date || new Date(writtenAt));
+}
+
+export function saveReview(reviews, input, ratings = {}) {
+  const list = Array.isArray(reviews) ? reviews : [];
+  const productId = input?.productId;
+  const previous = reviewFor(list, productId);
+  const alreadyRated = ratingFor(ratings, productId);
+  const stars = alreadyRated || previous?.stars || null;
+  const errors = {
+    name: reviewNameError(input?.name),
+    text: reviewTextError(input?.text),
+    stars: stars ? '' : reviewStarsError(input?.stars),
+  };
+  if (!productId || errors.name || errors.text || errors.stars) {
+    return { ok: false, reviews: list, errors, ratings };
+  }
+  const chosen = Number(stars || input.stars);
+  const entry = {
+    id: previous?.id || input.id,
+    productId,
+    name: input.name.trim(),
+    text: input.text.trim(),
+    stars: chosen,
+    writtenAt: previous?.writtenAt || input.writtenAt,
+  };
+  const nextReviews = [entry, ...list.filter((review) => review.productId !== productId)];
+  const nextRatings = alreadyRated ? ratings : setRating(ratings, productId, chosen);
+  return { ok: true, reviews: nextReviews, errors, ratings: nextRatings };
+}
+
+export function deleteReview(reviews, productId) {
+  return (Array.isArray(reviews) ? reviews : []).filter((review) => review.productId !== productId);
+}
+
+export function applyRating(reviews, productId, stars) {
+  if (reviewStarsError(stars)) return Array.isArray(reviews) ? reviews : [];
+  return (Array.isArray(reviews) ? reviews : []).map((review) => (
+    review.productId === productId ? { ...review, stars: Number(stars) } : review
+  ));
+}
+
+function readableReview(review) {
+  if (!review
+    || typeof review.id !== 'string'
+    || typeof review.productId !== 'string'
+    || typeof review.name !== 'string'
+    || typeof review.text !== 'string'
+    || typeof review.writtenAt !== 'string'
+    || reviewStarsError(review.stars)) return null;
+  return {
+    id: review.id,
+    productId: review.productId,
+    name: review.name,
+    text: review.text,
+    stars: Number(review.stars),
+    writtenAt: review.writtenAt,
+  };
+}
+
+export function loadReviews(storage) {
+  try {
+    const raw = storage.getItem(REVIEWS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(readableReview).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+export function saveReviews(storage, reviews) {
+  storage.setItem(REVIEWS_KEY, JSON.stringify(reviews));
+}
