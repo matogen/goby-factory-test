@@ -10,6 +10,7 @@ import {
   topicError,
   bookSlot,
   cancelBooking,
+  rescheduleBooking,
   confirmationLine,
   alreadyBookedLine,
   bannerLine,
@@ -140,6 +141,9 @@ test('the main page links to Book a call under the greeting, and the booking pag
   assert.match(page, /href="index.html"/);
   assert.match(page, /What would you like to talk about\?/);
   assert.match(page, /Cancel this booking/);
+  const reschedule = page.indexOf('>Reschedule<');
+  const cancel = page.indexOf('>Cancel this booking<');
+  assert.ok(reschedule !== -1 && cancel > reschedule, 'Reschedule should sit next to Cancel this booking');
   assert.match(page, /Download CSV/);
   assert.match(page, /owner/);
   assert.match(page, /viewport/);
@@ -193,3 +197,40 @@ test('owner can filter bookings by day and download only what is shown', () => {
   assert.match(page, /bookingsForFilter/);
 });
 
+test('moves a booking to another free slot and keeps the name, email and topic', () => {
+  const booked = bookSlot({ bookings: [], mine: null }, {
+    date: '2026-12-17',
+    time: '10:30',
+    name: 'Ada',
+    email: 'ada@example.com',
+    topic: 'A short chat',
+    id: 'one',
+  });
+  const other = bookSlot({ bookings: booked.state.bookings, mine: null }, {
+    date: '2026-12-18',
+    time: '09:00',
+    name: 'Bea',
+    email: 'bea@example.com',
+    topic: 'Taken',
+    id: 'two',
+  });
+  const blocked = rescheduleBooking(
+    { bookings: other.state.bookings, mine: 'one' },
+    'one',
+    '2026-12-18',
+    '09:00',
+  );
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.state.bookings.find((booking) => booking.id === 'one').time, '10:30');
+
+  const moved = rescheduleBooking(booked.state, 'one', '2026-12-18', '11:00');
+  assert.equal(moved.ok, true);
+  assert.equal(isBooked(moved.state, '2026-12-17', '10:30'), false);
+  assert.equal(isBooked(moved.state, '2026-12-18', '11:00'), true);
+  const mine = moved.state.bookings.find((booking) => booking.id === 'one');
+  assert.equal(mine.name, 'Ada');
+  assert.equal(mine.email, 'ada@example.com');
+  assert.equal(mine.topic, 'A short chat');
+  assert.equal(moved.state.mine, 'one');
+  assert.equal(confirmationLine(mine.date, mine.time), "You're booked for Friday 18 December at 11:00");
+});
