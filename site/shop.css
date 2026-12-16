@@ -33,3 +33,12 @@ footer a { color: #c5cad3; }
 .rating { color: #f0d59a; margin: 0; }
 .stars { display: flex; gap: 0.25rem; }
 .star { min-width: 44px; min-height: 44px; padding: 0; background: transparent; color: #f0d59a; font-size: 1.5rem; }
+
+textarea { width: 100%; box-sizing: border-box; font: inherit; color: #12141a; background: #f5f7fa; padding: 0.55rem; border: 0; border-radius: 4px; min-height: 6rem; }
+textarea:focus-visible { outline: 3px solid #8fbfa8; outline-offset: 2px; }
+fieldset { border: 0; margin: 0.75rem 0 0; padding: 0; }
+fieldset label { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+fieldset input { width: auto; min-height: 44px; min-width: 44px; }
+.review-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.hint { color: #9aa1ab; margin: 0.25rem 0 0; }
+#write-review h2 { font-size: 1.25rem; }
