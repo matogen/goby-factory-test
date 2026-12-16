@@ -83,6 +83,14 @@ test('any other promo code is not valid, and a blank code is fine', () => {
   assert.equal(quote([{ id: 'mug', qty: 1 }], '  ').promoError, '');
 });
 
+test('goby10 works in small letters and with spaces around it', () => {
+  const typed = quote([{ id: 'notebook', qty: 1 }], '  goby10  ');
+  assert.equal(typed.promoApplied, true);
+  assert.equal(typed.promoError, '');
+  assert.equal(typed.discountCents, 890);
+  assert.equal(typed.totalCents, 8900 - 890 + 6000);
+});
+
 test('checkout errors sit beside each field, and a South African number is 10 digits starting with 0', () => {
   const errors = fieldErrors({
     name: ' ',
@@ -167,8 +175,10 @@ test('orders are newest first, status moves New to Packed to Sent, and the summa
     },
     now: new Date(2026, 11, 16),
   });
-  const packed = nextStatus(placed.orders, 'ORD-0001');
+  assert.equal(placed.order.statusChangedAt, '2026-12-16 00:00');
+  const packed = nextStatus(placed.orders, 'ORD-0001', new Date(2026, 11, 16, 10, 5));
   assert.equal(packed[0].status, 'Packed');
+  assert.equal(packed[0].statusChangedAt, '2026-12-16 10:05');
   const sent = nextStatus(packed, 'ORD-0001');
   assert.equal(sent[0].status, 'Sent');
   assert.equal(nextStatus(sent, 'ORD-0001')[0].status, 'Sent');
@@ -220,5 +230,6 @@ test('shop pages are linked and say what the visitor needs to see', () => {
   assert.match(checkout, /id="promo"/);
   assert.match(checkout, /Place order/);
   assert.match(orders, /Download CSV/);
+  assert.match(orders, /statusChangedAt/);
   assert.match(orders, /owner/);
 });

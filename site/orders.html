@@ -63,13 +63,14 @@
             row.append(cell);
           }
           const statusCell = document.createElement('td');
-          statusCell.textContent = order.status + ' ';
+          const when = order.statusChangedAt || order.date || '';
+          statusCell.textContent = order.status + (when ? ' · ' + when : '') + ' ';
           if (order.status !== 'Sent') {
             const button = document.createElement('button');
             button.type = 'button';
             button.textContent = order.status === 'New' ? 'Mark Packed' : 'Mark Sent';
             button.addEventListener('click', () => {
-              writeJson(localStorage, ORDERS_KEY, nextStatus(readJson(localStorage, ORDERS_KEY, []), order.number));
+              writeJson(localStorage, ORDERS_KEY, nextStatus(readJson(localStorage, ORDERS_KEY, []), order.number, new Date()));
               paint();
             });
             statusCell.append(button);
