@@ -16,12 +16,14 @@
       <section id="event-detail" hidden>
         <h1 id="event-title"></h1>
         <p id="event-when"></p>
+        <p id="countdown"></p>
         <p id="event-place"></p>
         <p id="event-about"></p>
         <p id="seats-left" class="muted"></p>
         <p id="fully-booked" hidden>Fully booked</p>
         <p id="reservation-line" hidden></p>
         <p>Address: <a id="event-address" href=""></a></p>
+        <button type="button" id="add-calendar">Add to calendar</button>
         <button type="button" id="copy-link">Copy link</button>
         <p id="copy-note" hidden>Link copied.</p>
         <button type="button" id="give-up" hidden>Give up my seats</button>
@@ -76,6 +78,8 @@
         reservationLine,
         myHold,
         eventAddress,
+        calendarFile,
+        countdownText,
       } from './events.js';
 
       const params = new URLSearchParams(window.location.search);
@@ -133,6 +137,7 @@
         const link = document.getElementById('event-address');
         link.setAttribute('href', `event.html?id=${encodeURIComponent(event.id)}`);
         link.textContent = address;
+        document.getElementById('countdown').textContent = countdownText(event, new Date());
       }
       async function copyAddress() {
         const address = document.getElementById('event-address').textContent;
@@ -149,6 +154,19 @@
         document.getElementById('copy-note').hidden = false;
       }
       document.getElementById('copy-link').addEventListener('click', copyAddress);
+      document.getElementById('add-calendar').addEventListener('click', () => {
+        if (!event) return;
+        const blob = new Blob([calendarFile(event)], { type: 'text/calendar' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${event.id}.ics`;
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+      setInterval(() => {
+        if (event) document.getElementById('countdown').textContent = countdownText(event, new Date());
+      }, 60000);
       reserveForm.addEventListener('submit', (submitEvent) => {
         submitEvent.preventDefault();
         const result = reserveSeats(readState(), event, {
