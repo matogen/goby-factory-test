@@ -15,6 +15,11 @@ import {
   eventPageAddress,
   reservationLine,
   emptyReservations,
+  eventRows,
+  guestsFor,
+  waitingFor,
+  guestListCsv,
+  moveFirstWaiterToGuests,
 } from '../site/events.js';
 
 const today = new Date(2026, 11, 16);
@@ -150,4 +155,34 @@ test('add to calendar is one hour at the venue, and the countdown names days and
   assert.match(page, /Copy link/);
   assert.match(page, /Link copied/);
   assert.match(page, /id="countdown"/);
+});
+
+test('organiser sees reserved seats, waiting list size, guests in join order, a csv, and can move the first waiter when a seat is free', () => {
+  const event = { ...buildEvents(today).find((item) => item.name === 'Morning welcome circle'), seats: 2 };
+  const held = reserveSeats(emptyReservations(), event, { name: 'Ada', email: 'ada@example.com', seats: 2 });
+  const firstWait = joinWaitingList(held.state, event, { name: 'Bea', email: 'bea@example.com' });
+  const secondWait = joinWaitingList(firstWait.state, event, { name: 'Cam', email: 'cam@example.com' });
+  const row = eventRows([event], secondWait.state)[0];
+  assert.equal(row.reserved, 2);
+  assert.equal(row.total, 2);
+  assert.equal(`${row.reserved} / ${row.total}`, '2 / 2');
+  assert.equal(row.waiting, 2);
+  assert.deepEqual(guestsFor(event, secondWait.state).map((guest) => guest.name), ['Ada']);
+  assert.deepEqual(waitingFor(event, secondWait.state).map((person) => person.name), ['Bea', 'Cam']);
+  assert.equal(guestListCsv(event, secondWait.state), 'name,email,seats\nAda,ada@example.com,2');
+  const blocked = moveFirstWaiterToGuests(secondWait.state, event);
+  assert.equal(blocked.ok, false);
+  const freed = giveUpSeats(secondWait.state, event.id);
+  const moved = moveFirstWaiterToGuests(freed, event);
+  assert.equal(moved.ok, true);
+  assert.equal(seatsLeft(event, moved.state), event.seats - 1);
+  assert.deepEqual(guestsFor(event, moved.state).map((guest) => [guest.name, guest.email, guest.seats]), [['Bea', 'bea@example.com', 1]]);
+  assert.deepEqual(waitingFor(event, moved.state).map((person) => person.name), ['Cam']);
+  const page = readFileSync(new URL('../site/organiser.html', import.meta.url), 'utf8');
+  assert.match(page, /id="organiser-events"/);
+  assert.match(page, /Download guest list \(CSV\)/);
+  assert.match(page, /Move first in waiting list to guests/);
+  const home = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  assert.match(home, /href="organiser\.html"/);
+  assert.match(home, /Organiser view/);
 });
