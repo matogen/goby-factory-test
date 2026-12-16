@@ -147,18 +147,49 @@ export function filterProducts(products, { query = '', category = 'All', sort = 
   return sorted;
 }
 
-export function addToCart(cart, id, stock) {
-  if (!productById(id)) return Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];
-  const next = Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];
-  if (stockFor(stock, id) <= 0) return next;
-  const line = next.find((item) => item.id === id);
-  if (line) line.qty += 1;
-  else next.push({ id, qty: 1 });
+export function stockMessage(name, left) {
+  return `Only ${Math.max(0, Math.trunc(Number(left) || 0))} left of ${name}`;
+}
+
+export function stockProblems(cart, stock) {
+  const problems = [];
+  for (const line of cart || []) {
+    const product = productById(line.id);
+    if (!product) continue;
+    const qty = Math.max(0, Math.trunc(Number(line.qty) || 0));
+    const left = stockFor(stock, line.id);
+    if (qty > left) problems.push({ id: line.id, name: product.name, left, message: stockMessage(product.name, left) });
+  }
+  return problems;
+}
+
+export function deductStock(stock, cart) {
+  const next = { ...(stock && typeof stock === 'object' ? stock : {}) };
+  for (const line of cart || []) {
+    if (!productById(line.id)) continue;
+    const qty = Math.max(0, Math.trunc(Number(line.qty) || 0));
+    next[line.id] = stockFor(next, line.id) - qty;
+  }
   return next;
 }
 
-export function changeQty(cart, id, qty) {
-  const amount = Math.max(1, Math.trunc(Number(qty) || 1));
+export function addToCart(cart, id, stock) {
+  if (!productById(id)) return Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];
+  const next = Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];
+  const left = stock === undefined ? Infinity : stockFor(stock, id);
+  if (left <= 0) return next;
+  const line = next.find((item) => item.id === id);
+  if (line) {
+    if (line.qty >= left) return next;
+    line.qty += 1;
+  } else next.push({ id, qty: 1 });
+  return next;
+}
+
+export function changeQty(cart, id, qty, stock) {
+  const left = stock === undefined ? Infinity : stockFor(stock, id);
+  if (stock !== undefined && left <= 0) return removeLine(cart, id);
+  const amount = Math.min(Math.max(1, Math.trunc(Number(qty) || 1)), left);
   return (cart || []).map((line) => (line.id === id ? { ...line, qty: amount } : { ...line }));
 }
 
@@ -407,13 +438,16 @@ function nextNumber(orders) {
   return `ORD-${String(highest + 1).padStart(4, '0')}`;
 }
 
-export function placeOrder({ cart, orders, fields, pointsBalance = 0, vouchers = [], now = new Date(), random = Math.random }) {
+export function placeOrder({ cart, orders, fields, pointsBalance = 0, vouchers = [], stock, now = new Date(), random = Math.random }) {
   const errors = fieldErrors(fields);
   const balance = Math.max(0, Math.trunc(Number(pointsBalance) || 0));
   const held = (vouchers || []).map((item) => ({ ...item }));
   const priced = quote(cart, fields.promo, fields.points, balance, fields.voucher, held, fields.province);
-  if (!errors.ok || priced.promoError || priced.pointsError || priced.voucherError || priced.lines.length === 0) {
-    return { ok: false, errors, quote: priced, cart, orders: orders || [], order: null, confirmation: '', pointsBalance: balance, vouchers: held };
+  const checkingStock = stock !== undefined;
+  const shortages = checkingStock ? stockProblems(cart, stock) : [];
+  const keptStock = checkingStock ? { ...stock } : stock;
+  if (!errors.ok || priced.promoError || priced.pointsError || priced.voucherError || priced.lines.length === 0 || shortages.length > 0) {
+    return { ok: false, errors, quote: priced, cart, orders: orders || [], order: null, confirmation: '', pointsBalance: balance, vouchers: held, stock: keptStock, shortages };
   }
   const order = {
     number: nextNumber(orders),
@@ -463,6 +497,8 @@ export function placeOrder({ cart, orders, fields, pointsBalance = 0, vouchers =
     pointsBalance: order.pointsBalance,
     vouchers: nextVouchers,
     issuedVouchers: issued.issued,
+    stock: checkingStock ? deductStock(stock, cart) : stock,
+    shortages: [],
   };
 }
 

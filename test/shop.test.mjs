@@ -28,6 +28,8 @@ import {
   stockFor,
   stockStatus,
   loadStock,
+  stockProblems,
+  deductStock,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -737,4 +739,89 @@ test('delivery follows the province, free delivery starts later in the Northern 
   const checkout = readFileSync(new URL('../site/checkout.html', import.meta.url), 'utf8');
   assert.match(checkout, /id="province"/);
   assert.match(checkout, /KwaZulu-Natal/);
+});
+
+const orderFields = {
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  cellphone: '0821234567',
+  street: '1 Loop Street',
+  suburb: 'Gardens',
+  city: 'Cape Town',
+  postal: '8001',
+  province: 'Gauteng',
+};
+
+test('placing an order takes the ordered quantities off the stock, including 0, 1, 3 and 4', () => {
+  const placed = placeOrder({
+    cart: [{ id: 'mug', qty: 1 }, { id: 'cap', qty: 2 }],
+    orders: [],
+    fields: orderFields,
+    stock: { mug: 4, cap: 4 },
+  });
+  assert.equal(placed.ok, true);
+  assert.equal(placed.stock.mug, 3);
+  assert.equal(placed.stock.cap, 2);
+  assert.equal(deductStock({ mug: 1 }, [{ id: 'mug', qty: 1 }]).mug, 0);
+  assert.equal(deductStock({ mug: 3 }, [{ id: 'mug', qty: 3 }]).mug, 0);
+  assert.equal(deductStock({ mug: 4 }, [{ id: 'mug', qty: 4 }]).mug, 0);
+  assert.equal(deductStock({ mug: 4 }, [{ id: 'mug', qty: 1 }]).mug, 3);
+  assert.equal(deductStock({ mug: 0 }, [{ id: 'mug', qty: 0 }]).mug, 0);
+});
+
+test('checkout refuses an order for more than is left and names the line', () => {
+  for (const left of [0, 1, 2, 3, 4]) {
+    const problems = stockProblems([{ id: 'mug', qty: left + 1 }], { mug: left });
+    assert.equal(problems.length, 1);
+    assert.equal(problems[0].message, `Only ${left} left of Mug`);
+    const refused = placeOrder({
+      cart: [{ id: 'mug', qty: left + 1 }],
+      orders: [{ number: 'ORD-0009' }],
+      fields: orderFields,
+      stock: { mug: left },
+    });
+    assert.equal(refused.ok, false);
+    assert.equal(refused.order, null);
+    assert.equal(refused.stock.mug, left);
+    assert.equal(refused.orders.length, 1);
+    assert.equal(refused.cart[0].qty, left + 1);
+    assert.equal(refused.shortages[0].message, `Only ${left} left of Mug`);
+  }
+  const exact = placeOrder({
+    cart: [{ id: 'mug', qty: 4 }],
+    orders: [],
+    fields: orderFields,
+    stock: { mug: 4 },
+  });
+  assert.equal(exact.ok, true);
+  assert.equal(exact.stock.mug, 0);
+});
+
+test('the basket cannot hold more of a product than is in stock at 0, 1, 3 and 4', () => {
+  assert.deepEqual(addToCart([], 'mug', { mug: 0 }), []);
+  let cart = [];
+  for (let i = 0; i < 5; i += 1) cart = addToCart(cart, 'mug', { mug: 1 });
+  assert.deepEqual(cart, [{ id: 'mug', qty: 1 }]);
+  cart = [];
+  for (let i = 0; i < 6; i += 1) cart = addToCart(cart, 'mug', { mug: 3 });
+  assert.deepEqual(cart, [{ id: 'mug', qty: 3 }]);
+  cart = [{ id: 'mug', qty: 4 }];
+  cart = addToCart(cart, 'mug', { mug: 4 });
+  assert.deepEqual(cart, [{ id: 'mug', qty: 4 }]);
+  assert.equal(changeQty([{ id: 'mug', qty: 1 }], 'mug', 9, { mug: 4 })[0].qty, 4);
+  assert.equal(changeQty([{ id: 'mug', qty: 1 }], 'mug', 9, { mug: 3 })[0].qty, 3);
+  assert.equal(changeQty([{ id: 'mug', qty: 1 }], 'mug', 9, { mug: 1 })[0].qty, 1);
+  assert.deepEqual(changeQty([{ id: 'mug', qty: 1 }], 'mug', 2, { mug: 0 }), []);
+});
+
+test('checkout shows the stock message next to the line and the basket stops at stock', () => {
+  const checkout = readFileSync(new URL('../site/checkout.html', import.meta.url), 'utf8');
+  const cart = readFileSync(new URL('../site/cart.html', import.meta.url), 'utf8');
+  assert.match(checkout, /Only \$\{[^}]+\} left of /);
+  assert.match(checkout, /loadStock/);
+  assert.match(checkout, /STOCK_KEY/);
+  assert.match(checkout, /role="alert"/);
+  assert.match(cart, /loadStock/);
+  assert.match(cart, /stockFor/);
+  assert.match(cart, /disabled/);
 });
