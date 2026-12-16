@@ -21,6 +21,10 @@
       #guestbook input, #guestbook textarea { width: 100%; max-width: 32rem; box-sizing: border-box; font: inherit; color: #12141a; background: #f5f7fa; padding: 0.5rem; }
       #guestbook .hint, #guestbook .error { margin: 0.25rem 0 0; }
       #guestbook .error { color: #e7b3a8; min-height: 1.25rem; }
+      #guestbook-average { margin: 0.5rem 0 0; }
+      #guest-rating { border: 0; margin: 1rem 0 0; padding: 0; }
+      #guest-rating legend { padding: 0; }
+      #guest-rating label { display: inline-block; margin: 0.5rem 0.75rem 0 0; min-height: 44px; }
       #guestbook-entries { list-style: none; padding: 0; }
       #guestbook-entries li { border-top: 1px solid #2a2e38; padding: 0.75rem 0; }
       #guestbook-entries button { font-size: 0.875rem; padding: 0.4rem 0.75rem; min-height: 44px; }
@@ -63,6 +67,7 @@
 
       <section id="guestbook" aria-labelledby="guestbook-heading">
         <h2 id="guestbook-heading">Guestbook</h2>
+        <p id="guestbook-average">No ratings yet</p>
         <form id="guestbook-form">
           <label for="guest-name">Your name</label>
           <input id="guest-name" name="name" type="text" autocomplete="name" aria-required="true" aria-describedby="guest-name-error" />
@@ -71,6 +76,15 @@
           <textarea id="guest-message" name="message" rows="4" aria-required="true" aria-describedby="guest-message-left guest-message-error"></textarea>
           <p id="guest-message-left" class="hint" aria-live="polite">200 characters left</p>
           <p id="guest-message-error" class="error" role="alert"></p>
+          <fieldset id="guest-rating">
+            <legend>Your rating</legend>
+            <label><input type="radio" name="rating" value="1" /> 1 star</label>
+            <label><input type="radio" name="rating" value="2" /> 2 stars</label>
+            <label><input type="radio" name="rating" value="3" /> 3 stars</label>
+            <label><input type="radio" name="rating" value="4" /> 4 stars</label>
+            <label><input type="radio" name="rating" value="5" /> 5 stars</label>
+          </fieldset>
+          <p id="guest-rating-error" class="error" role="alert"></p>
           <p><button type="submit">Sign the guestbook</button></p>
         </form>
         <p id="guestbook-empty">No messages yet — be the first to sign.</p>
@@ -103,7 +117,7 @@
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
       import { greeting, todayLine, yearEndLine, lastUpdatedLine, copyButtonLabel, COPY_RESET_MS } from './greeting.js';
-      import { charactersLeft, nameError, messageError, addEntry, removeEntry, loadEntries, saveEntries, entryDate, EMPTY_ENTRIES } from './guestbook.js';
+      import { charactersLeft, nameError, messageError, ratingError, averageLine, starsLabel, addEntry, removeEntry, loadEntries, saveEntries, entryDate, EMPTY_ENTRIES } from './guestbook.js';
       import { loadState, myBooking, bannerLine } from './booking.js';
       import { emailError, subscribe, unsubscribe, loadSubscriptions, saveSubscriptions, loadCurrentEmail, saveCurrentEmail, csvText, thanksMessage, ALREADY_SUBSCRIBED } from './newsletter.js';
       const params = new URLSearchParams(location.search);
@@ -141,10 +155,19 @@
         input.setAttribute('aria-invalid', message ? 'true' : 'false');
       }
 
+      const guestAverage = document.getElementById('guestbook-average');
+      const guestRatingError = document.getElementById('guest-rating-error');
+
+      function chosenRating() {
+        const picked = guestForm.querySelector('input[name="rating"]:checked');
+        return picked ? Number(picked.value) : undefined;
+      }
+
       function paintEntries(entries) {
         guestList.replaceChildren();
         guestEmpty.hidden = entries.length > 0;
         guestEmpty.textContent = EMPTY_ENTRIES;
+        guestAverage.textContent = averageLine(entries);
         for (const entry of entries) {
           const item = document.createElement('li');
           const name = document.createElement('p');
@@ -162,7 +185,13 @@
             saveEntries(localStorage, next);
             paintEntries(next);
           });
-          item.append(name, message, when, remove);
+          if (entry.rating) {
+            const stars = document.createElement('p');
+            stars.textContent = starsLabel(entry.rating);
+            item.append(name, stars, message, when, remove);
+          } else {
+            item.append(name, message, when, remove);
+          }
           guestList.append(item);
         }
       }
@@ -176,9 +205,11 @@
         const errors = {
           name: nameError(guestName.value),
           message: messageError(guestMessage.value),
+          rating: ratingError(chosenRating()),
         };
         showFieldError(guestName, guestNameError, errors.name);
         showFieldError(guestMessage, guestMessageError, errors.message);
+        guestRatingError.textContent = errors.rating;
         if (errors.name) {
           guestName.focus();
           return;
@@ -187,9 +218,14 @@
           guestMessage.focus();
           return;
         }
+        if (errors.rating) {
+          guestForm.querySelector('input[name="rating"]').focus();
+          return;
+        }
         const result = addEntry(loadEntries(localStorage), {
           name: guestName.value,
           message: guestMessage.value,
+          rating: chosenRating(),
           writtenAt: new Date().toISOString(),
           id: globalThis.crypto?.randomUUID?.() || String(Date.now()),
         });
@@ -199,6 +235,7 @@
         guestLeft.textContent = charactersLeft('');
         showFieldError(guestName, guestNameError, '');
         showFieldError(guestMessage, guestMessageError, '');
+        guestRatingError.textContent = '';
         paintEntries(result.entries);
       });
 
