@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -178,11 +178,14 @@ test('organiser sees reserved seats, waiting list size, guests in join order, a 
   assert.equal(seatsLeft(event, moved.state), event.seats - 1);
   assert.deepEqual(guestsFor(event, moved.state).map((guest) => [guest.name, guest.email, guest.seats]), [['Bea', 'bea@example.com', 1]]);
   assert.deepEqual(waitingFor(event, moved.state).map((person) => person.name), ['Cam']);
-  const page = readFileSync(new URL('../site/organiser.html', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../site/events.html', import.meta.url), 'utf8');
+  assert.match(page, /get\('owner'\) === '1'/);
   assert.match(page, /id="organiser-events"/);
   assert.match(page, /Download guest list \(CSV\)/);
   assert.match(page, /Move first in waiting list to guests/);
+  assert.equal(existsSync(new URL('../site/organiser.html', import.meta.url)), false);
   const home = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
-  assert.match(home, /href="organiser\.html"/);
+  assert.match(home, /href="events\.html\?owner=1"/);
   assert.match(home, /Organiser view/);
+  assert.doesNotMatch(home, /organiser\.html/);
 });
