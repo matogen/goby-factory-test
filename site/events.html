@@ -38,6 +38,12 @@
         <p id="event-when"></p>
         <p id="event-place"></p>
         <p id="event-about"></p>
+        <p id="countdown"></p>
+        <p>
+          <button type="button" id="add-calendar">Add to calendar</button>
+          <button type="button" id="copy-link">Copy link</button>
+        </p>
+        <p id="copy-note" hidden>Link copied</p>
         <p id="seats-left" class="muted"></p>
         <p id="fully-booked" hidden>Fully booked</p>
         <p id="reservation-line" hidden></p>
@@ -94,6 +100,9 @@
         joinWaitingList,
         reservationLine,
         myHold,
+        calendarFile,
+        countdownText,
+        eventPageAddress,
       } from './events.js';
       const citySelect = document.getElementById('city');
       const thisMonth = document.getElementById('this-month');
@@ -103,6 +112,8 @@
       const reserveForm = document.getElementById('reserve-form');
       const waitForm = document.getElementById('waitlist-form');
       let openId = '';
+      let countdownTimer = 0;
+      let copyTimer = 0;
 
       function readState() {
         try {
@@ -139,6 +150,12 @@
         document.getElementById('event-when').textContent = `${formatEventDate(event.date)} at ${event.startTime}`;
         document.getElementById('event-place').textContent = `${event.venue}, ${event.city}`;
         document.getElementById('event-about').textContent = event.description;
+        document.getElementById('countdown').textContent = countdownText(event, new Date());
+        clearInterval(countdownTimer);
+        countdownTimer = setInterval(() => {
+          const current = eventById(openId);
+          if (current) document.getElementById('countdown').textContent = countdownText(current, new Date());
+        }, 60000);
         document.getElementById('seats-left').textContent = left === 1 ? '1 seat left' : `${left} seats left`;
         document.getElementById('fully-booked').hidden = left > 0;
         document.getElementById('reservation-line').hidden = !line;
@@ -224,9 +241,33 @@
       document.getElementById('close-detail').addEventListener('click', () => {
         openId = '';
         detail.hidden = true;
+        clearInterval(countdownTimer);
+      });
+      document.getElementById('add-calendar').addEventListener('click', () => {
+        const item = eventById(openId);
+        if (!item) return;
+        const blob = new Blob([calendarFile(item)], { type: 'text/calendar' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${item.id}.ics`;
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+      document.getElementById('copy-link').addEventListener('click', async () => {
+        const item = eventById(openId);
+        if (!item) return;
+        const note = document.getElementById('copy-note');
+        await navigator.clipboard.writeText(eventPageAddress(location.href, item.id));
+        note.hidden = false;
+        note.textContent = 'Link copied';
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => { note.hidden = true; }, 2000);
       });
       citySelect.addEventListener('change', paint);
       thisMonth.addEventListener('change', paint);
+      const linked = new URLSearchParams(location.search).get('event');
+      if (linked && eventById(linked)) openId = linked;
       paint();
     </script>
   </body>
