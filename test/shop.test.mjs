@@ -30,6 +30,11 @@ import {
   loadStock,
   stockProblems,
   deductStock,
+  clampStock,
+  isLowStock,
+  setStock,
+  changeStock,
+  stockCsv,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -824,4 +829,60 @@ test('checkout shows the stock message next to the line and the basket stops at 
   assert.match(cart, /loadStock/);
   assert.match(cart, /stockFor/);
   assert.match(cart, /disabled/);
+});
+
+test('stock can be set from 0 to 999 and + and − stop at those bounds, including 1, 3 and 4', () => {
+  assert.equal(clampStock(0), 0);
+  assert.equal(clampStock(1), 1);
+  assert.equal(clampStock(3), 3);
+  assert.equal(clampStock(4), 4);
+  assert.equal(clampStock(999), 999);
+  assert.equal(clampStock(-1), 0);
+  assert.equal(clampStock(1000), 999);
+  assert.equal(setStock({ mug: 12 }, 'mug', 0).mug, 0);
+  assert.equal(setStock({ mug: 12 }, 'mug', 1).mug, 1);
+  assert.equal(setStock({ mug: 12 }, 'mug', 3).mug, 3);
+  assert.equal(setStock({ mug: 12 }, 'mug', 4).mug, 4);
+  assert.equal(setStock({ mug: 12 }, 'mug', 999).mug, 999);
+  assert.equal(setStock({ mug: 12 }, 'mug', 1000).mug, 999);
+  assert.equal(changeStock({ mug: 0 }, 'mug', -1).mug, 0);
+  assert.equal(changeStock({ mug: 0 }, 'mug', 1).mug, 1);
+  assert.equal(changeStock({ mug: 3 }, 'mug', 1).mug, 4);
+  assert.equal(changeStock({ mug: 4 }, 'mug', -1).mug, 3);
+  assert.equal(changeStock({ mug: 999 }, 'mug', 1).mug, 999);
+});
+
+test('rows with 3 or fewer are low, including 0, 1, 3 and 4', () => {
+  assert.equal(isLowStock(0), true);
+  assert.equal(isLowStock(1), true);
+  assert.equal(isLowStock(3), true);
+  assert.equal(isLowStock(4), false);
+  assert.equal(isLowStock(12), false);
+});
+
+test('stock CSV is product,stock for every product', () => {
+  const csv = stockCsv({ mug: 3, cap: 4 });
+  const lines = csv.split('\n');
+  assert.equal(lines[0], 'product,stock');
+  assert.ok(lines.includes('Mug,3'));
+  assert.ok(lines.includes('Cap,4'));
+  for (const product of [...PRODUCTS, ...VOUCHER_PRODUCTS]) {
+    assert.ok(lines.some((line) => line.startsWith(`${product.name},`)), product.name);
+  }
+});
+
+test('stock.html?owner=1 is a table of every product with + and −, a box 0 to 999, Low and Download CSV', () => {
+  const page = readFileSync(new URL('../site/stock.html', import.meta.url), 'utf8');
+  assert.match(page, /owner=1|owner === ['"]1['"]|get\(['"]owner['"]\)/);
+  assert.match(page, /<table/);
+  assert.match(page, /Download CSV/);
+  assert.match(page, /stockCsv/);
+  assert.match(page, /isLowStock/);
+  assert.match(page, /changeStock/);
+  assert.match(page, /setStock/);
+  assert.match(page, /min="0"/);
+  assert.match(page, /max="999"/);
+  assert.match(page, />Low</);
+  assert.match(page, /aria-label/);
+  assert.match(page, /shop\.css/);
 });
