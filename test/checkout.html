@@ -29,20 +29,20 @@
         <div class="field"><label for="city">City</label><input id="city" name="city" autocomplete="address-level2" aria-describedby="city-error" /><p id="city-error" class="error" role="alert"></p></div>
         <div class="field"><label for="postal">Postal code</label><input id="postal" name="postal" inputmode="numeric" autocomplete="postal-code" aria-describedby="postal-error" /><p id="postal-error" class="error" role="alert"></p></div>
         <div class="field"><label for="promo">Promo code</label><input id="promo" name="promo" autocomplete="off" aria-describedby="promo-error" /><p id="promo-error" class="error" role="alert"></p></div>
-        <div id="summary"></div>
+        <div id="summary" aria-live="polite" aria-label="Order totals"></div>
         <p><button type="submit">Place order</button></p>
       </form>
       <section id="confirmation" hidden>
         <h2 id="order-number"></h2>
         <div id="order-items"></div>
-        <div id="order-totals"></div>
+        <div id="order-totals" aria-live="polite" aria-label="Order totals"></div>
         <p id="order-email"></p>
         <p><a href="shop.html">Back to the shop</a></p>
       </section>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { formatMoney, quote, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY } from './shop.js';
+      import { formatMoney, quote, totalsText, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY } from './shop.js';
       const form = document.getElementById('checkout-form');
       const empty = document.getElementById('empty');
       const summary = document.getElementById('summary');
@@ -72,9 +72,9 @@
         empty.hidden = hasItems;
         form.hidden = !hasItems;
         summary.replaceChildren();
-        for (const [label, cents] of [['Subtotal', priced.subtotalCents], ['Discount', priced.discountCents], ['Delivery', priced.deliveryCents], ['Total', priced.totalCents]]) {
+        for (const line of totalsText(priced)) {
           const p = document.createElement('p');
-          p.textContent = `${label} ${formatMoney(cents)}`;
+          p.textContent = line;
           summary.append(p);
         }
         document.getElementById('promo-error').textContent = priced.promoError;
@@ -93,9 +93,9 @@
         }
         const totals = document.getElementById('order-totals');
         totals.replaceChildren();
-        for (const [label, cents] of [['Subtotal', order.subtotalCents], ['Discount', order.discountCents], ['Delivery', order.deliveryCents], ['Total', order.totalCents]]) {
+        for (const line of totalsText(order)) {
           const p = document.createElement('p');
-          p.textContent = `${label} ${formatMoney(cents)}`;
+          p.textContent = line;
           totals.append(p);
         }
         document.getElementById('order-email').textContent = confirmation;
