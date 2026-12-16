@@ -1,6 +1,8 @@
 // Booking rules for the static page. Pure: the page only shows the result.
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const SHORT_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export const TOPIC_LIMIT = 300;
 export const STORAGE_KEY = 'goby-bookings';
@@ -140,6 +142,33 @@ export function cancelBooking(state, id) {
     bookings: state.bookings.filter((booking) => booking.id !== id),
     mine: null,
   };
+}
+
+export function shortDayLabel(date) {
+  const parsed = typeof date === 'string' ? parseDate(date) : date;
+  return `${SHORT_WEEKDAYS[parsed.getDay()]} ${parsed.getDate()} ${SHORT_MONTHS[parsed.getMonth()]}`;
+}
+
+export function dayFilterButtons(bookings) {
+  const counts = new Map();
+  for (const booking of bookings) {
+    if (!booking?.date) continue;
+    counts.set(booking.date, (counts.get(booking.date) ?? 0) + 1);
+  }
+  const days = [...counts.keys()].sort();
+  return [
+    { key: 'all', label: 'All', count: bookings.length },
+    ...days.map((date) => ({
+      key: date,
+      label: `${shortDayLabel(date)} (${counts.get(date)})`,
+      count: counts.get(date),
+    })),
+  ];
+}
+
+export function bookingsForFilter(bookings, day = 'all') {
+  const shown = day && day !== 'all' ? bookings.filter((booking) => booking.date === day) : bookings;
+  return bookingsInTimeOrder(shown);
 }
 
 export function bookingsInTimeOrder(bookings) {

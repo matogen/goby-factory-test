@@ -19,6 +19,8 @@
       .day { margin-top: 1.5rem; }
       .slots { display: flex; flex-wrap: wrap; gap: 0.5rem; }
       .slots button { min-width: 5.5rem; }
+      #day-filters { margin: 1rem 0; }
+      #day-filters button[aria-pressed="true"] { outline: 2px solid #8fbfa8; }
       table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
       th, td { text-align: left; border-bottom: 1px solid #2a2e38; padding: 0.5rem; vertical-align: top; }
       footer { font-size: 0.85rem; margin-top: auto; padding: 1rem; border-top: 1px solid #c5cad3; }
@@ -60,6 +62,7 @@
 
       <section id="owner-view" hidden aria-labelledby="owner-heading">
         <h2 id="owner-heading">Bookings</h2>
+        <div id="day-filters" class="slots" role="group" aria-label="Filter by day"></div>
         <p><button type="button" id="download-csv">Download CSV</button></p>
         <p id="owner-empty">No bookings yet.</p>
         <table id="owner-table" hidden>
@@ -91,6 +94,9 @@
         cancelBooking,
         bookingsCsv,
         bookingsInTimeOrder,
+        dayFilterButtons,
+        bookingsForFilter,
+        shortDayLabel,
         loadState,
         saveState,
         isBooked,
@@ -183,13 +189,39 @@
         document.getElementById('form-heading').focus();
       }
 
+      let selectedDay = 'all';
+
+      function shownBookings() {
+        return bookingsForFilter(state().bookings, selectedDay);
+      }
+
       function paintOwner() {
         const rows = document.getElementById('owner-rows');
         const empty = document.getElementById('owner-empty');
         const table = document.getElementById('owner-table');
-        const bookings = bookingsInTimeOrder(state().bookings);
+        const filters = document.getElementById('day-filters');
+        const caption = table.querySelector('caption');
+        const buttons = dayFilterButtons(state().bookings);
+        if (!buttons.some((button) => button.key === selectedDay)) selectedDay = 'all';
+        filters.replaceChildren();
+        for (const option of buttons) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = option.label;
+          button.setAttribute('aria-pressed', option.key === selectedDay ? 'true' : 'false');
+          button.addEventListener('click', () => {
+            selectedDay = option.key;
+            paintOwner();
+          });
+          filters.append(button);
+        }
+        const bookings = shownBookings();
+        caption.textContent = selectedDay === 'all'
+          ? 'All bookings, earliest first'
+          : `Bookings for ${shortDayLabel(selectedDay)}, earliest first`;
         rows.replaceChildren();
         empty.hidden = bookings.length > 0;
+        empty.textContent = selectedDay === 'all' ? 'No bookings yet.' : 'No bookings for that day.';
         table.hidden = bookings.length === 0;
         for (const booking of bookings) {
           const row = document.createElement('tr');
@@ -249,7 +281,7 @@
       });
 
       document.getElementById('download-csv').addEventListener('click', () => {
-        const file = new Blob([bookingsCsv(state().bookings)], { type: 'text/csv' });
+        const file = new Blob([bookingsCsv(shownBookings())], { type: 'text/csv' });
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
         link.href = url;
