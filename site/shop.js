@@ -1,6 +1,8 @@
 // Shop rules for the static page. Money is whole cents so totals stay exact.
 
 export const CART_KEY = 'goby-shop-cart';
+export const STOCK_KEY = 'goby-shop-stock';
+export const DEFAULT_STOCK = 12;
 export const RATINGS_KEY = 'goby-shop-ratings';
 export const ORDERS_KEY = 'goby-shop-orders';
 export const POINTS_KEY = 'goby-shop-points';
@@ -34,6 +36,23 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export function productById(id) {
   return BY_ID.get(id) || null;
 }
+
+export function stockFor(stock, productId) {
+  if (!productById(productId)) return 0;
+  if (stock && Object.prototype.hasOwnProperty.call(stock, productId)) {
+    const n = Math.trunc(Number(stock[productId]));
+    if (Number.isFinite(n) && n >= 0) return n;
+  }
+  return DEFAULT_STOCK;
+}
+
+export function stockStatus(quantity) {
+  const n = Math.max(0, Math.trunc(Number(quantity) || 0));
+  if (n <= 0) return { label: 'Sold out', soldOut: true };
+  if (n <= 3) return { label: `Only ${n} left`, soldOut: false };
+  return { label: 'In stock', soldOut: false };
+}
+
 
 
 export function setRating(ratings, productId, stars) {
@@ -90,9 +109,10 @@ export function filterProducts(products, { query = '', category = 'All', sort = 
   return sorted;
 }
 
-export function addToCart(cart, id) {
+export function addToCart(cart, id, stock) {
   if (!productById(id)) return Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];
   const next = Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];
+  if (stockFor(stock, id) <= 0) return next;
   const line = next.find((item) => item.id === id);
   if (line) line.qty += 1;
   else next.push({ id, qty: 1 });
