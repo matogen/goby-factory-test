@@ -19,16 +19,54 @@
         <h1 id="article-title"></h1>
         <p id="article-p1"></p>
         <p id="article-p2"></p>
+        <section id="helpful" aria-labelledby="helpful-heading">
+          <h2 id="helpful-heading">Was this helpful?</h2>
+          <div id="helpful-actions">
+            <button type="button" id="helpful-yes">Yes</button>
+            <button type="button" id="helpful-no">No</button>
+          </div>
+          <p id="helpful-thanks" hidden>Thanks for telling us</p>
+        </section>
       </article>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { articleById } from './help.js';
+      import { articleById, recordVote } from './help.js';
 
+      const VOTES_KEY = 'help-votes';
       const params = new URLSearchParams(window.location.search);
       const article = articleById(params.get('id') || '');
       const missing = document.getElementById('missing-article');
       const detail = document.getElementById('article-detail');
+
+      function choiceKey(id) {
+        return `help-choice-${id}`;
+      }
+
+      function loadVotes() {
+        try {
+          return JSON.parse(localStorage.getItem(VOTES_KEY) || '{}');
+        } catch {
+          return {};
+        }
+      }
+
+      function saveVotes(votes) {
+        localStorage.setItem(VOTES_KEY, JSON.stringify(votes));
+      }
+
+      function showThanks() {
+        document.getElementById('helpful-actions').hidden = true;
+        document.getElementById('helpful-thanks').hidden = false;
+      }
+
+      function vote(choice) {
+        if (!article) return;
+        if (localStorage.getItem(choiceKey(article.id))) return;
+        saveVotes(recordVote(loadVotes(), article.id, choice));
+        localStorage.setItem(choiceKey(article.id), choice);
+        showThanks();
+      }
 
       if (!article) {
         missing.hidden = false;
@@ -41,6 +79,11 @@
         document.getElementById('article-title').textContent = article.title;
         document.getElementById('article-p1').textContent = article.paragraphs[0];
         document.getElementById('article-p2').textContent = article.paragraphs[1];
+        document.getElementById('helpful-yes').addEventListener('click', () => vote('yes'));
+        document.getElementById('helpful-no').addEventListener('click', () => vote('no'));
+        if (localStorage.getItem(choiceKey(article.id))) {
+          showThanks();
+        }
       }
     </script>
   </body>

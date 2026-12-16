@@ -125,3 +125,17 @@ test('every page of the site has a Help link in the header', () => {
     assert.match(html, /href="help\.html">Help<\/a>/, page);
   }
 });
+
+test('article page asks was this helpful with Yes and No and thanks', () => {
+  const articlePage = readFileSync(new URL('../site/help-article.html', import.meta.url), 'utf8');
+  assert.match(articlePage, /Was this helpful\?/);
+  assert.match(articlePage, />Yes</);
+  assert.match(articlePage, />No</);
+  assert.match(articlePage, /Thanks for telling us/);
+});
+
+test('owner view is at help.html?owner=1 and lists yes and no counts', () => {
+  const helpPage = readFileSync(new URL('../site/help.html', import.meta.url), 'utf8');
+  assert.match(helpPage, /owner=1|owner === ['"]1['"]|get\(['"]owner['"]\)/);
+  assert.match(helpPage, /ownerRows/);
+});
