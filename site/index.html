@@ -22,6 +22,14 @@
       #guestbook-entries li { border-top: 1px solid #2a2e38; padding: 0.75rem 0; }
       #guestbook-entries button { font-size: 0.875rem; padding: 0.4rem 0.75rem; min-height: 44px; }
 
+
+      #newsletter { margin-top: 2rem; }
+      #newsletter h2 { color: #8fbfa8; font-size: 1.25rem; }
+      #newsletter label { display: block; margin-top: 1rem; }
+      #newsletter input { width: 100%; max-width: 32rem; box-sizing: border-box; font: inherit; color: #12141a; background: #f5f7fa; padding: 0.5rem; }
+      #newsletter .error { color: #e7b3a8; min-height: 1.25rem; margin: 0.25rem 0 0; }
+      #newsletter-owner table { border-collapse: collapse; }
+      #newsletter-owner th, #newsletter-owner td { text-align: left; padding: 0.4rem 0.75rem 0.4rem 0; }
       footer a { color: #c5cad3; }
       #booking-banner { margin: 0; padding: 0.75rem 2rem; background: #1c2430; color: #f5f7fa; }
       #booking-banner a { margin-left: 0.75rem; }
@@ -59,12 +67,36 @@
         <p id="guestbook-empty">No messages yet — be the first to sign.</p>
         <ul id="guestbook-entries"></ul>
       </section>
+
+      <section id="newsletter" aria-labelledby="newsletter-heading">
+        <h2 id="newsletter-heading">Get our newsletter</h2>
+        <form id="newsletter-form">
+          <label for="newsletter-email">Email</label>
+          <input id="newsletter-email" name="email" type="email" autocomplete="email" aria-describedby="newsletter-email-error" />
+          <p id="newsletter-email-error" class="error" role="alert"></p>
+          <p><button type="submit">Subscribe</button></p>
+        </form>
+        <p id="newsletter-thanks" hidden></p>
+        <p><a href="#" id="newsletter-unsubscribe" hidden>Unsubscribe</a></p>
+      </section>
+      <section id="newsletter-owner" hidden aria-labelledby="newsletter-owner-heading">
+        <h2 id="newsletter-owner-heading">Subscribers</h2>
+        <p id="newsletter-owner-empty">No subscribers yet.</p>
+        <table id="newsletter-owner-table" hidden>
+          <thead>
+            <tr><th>Email</th><th>Date</th></tr>
+          </thead>
+          <tbody id="newsletter-owner-rows"></tbody>
+        </table>
+        <p><button type="button" id="newsletter-download">Download CSV</button></p>
+      </section>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
       import { greeting, todayLine, yearEndLine, lastUpdatedLine, copyButtonLabel, COPY_RESET_MS } from './greeting.js';
       import { charactersLeft, nameError, messageError, addEntry, removeEntry, loadEntries, saveEntries, entryDate, EMPTY_ENTRIES } from './guestbook.js';
       import { loadState, myBooking, bannerLine } from './booking.js';
+      import { emailError, subscribe, unsubscribe, loadSubscriptions, saveSubscriptions, loadCurrentEmail, saveCurrentEmail, csvText, thanksMessage, ALREADY_SUBSCRIBED } from './newsletter.js';
       const params = new URLSearchParams(location.search);
       const greetingEl = document.getElementById('greeting');
       greetingEl.textContent = greeting(params.get('name'));
@@ -178,6 +210,107 @@
       const bookedLine = bannerLine(held);
       bookingBannerText.textContent = bookedLine;
       bookingBanner.hidden = !bookedLine;
+
+      const newsletterForm = document.getElementById('newsletter-form');
+      const newsletterEmail = document.getElementById('newsletter-email');
+      const newsletterError = document.getElementById('newsletter-email-error');
+      const newsletterThanks = document.getElementById('newsletter-thanks');
+      const newsletterUnsub = document.getElementById('newsletter-unsubscribe');
+      const ownerView = document.getElementById('newsletter-owner');
+      const ownerMode = params.get('owner') === '1';
+
+      function paintNewsletter() {
+        const current = loadCurrentEmail(localStorage);
+        if (current) {
+          newsletterForm.hidden = true;
+          newsletterThanks.hidden = false;
+          newsletterThanks.textContent = thanksMessage(current);
+          newsletterUnsub.hidden = false;
+          newsletterError.textContent = '';
+        } else {
+          newsletterForm.hidden = false;
+          newsletterThanks.hidden = true;
+          newsletterThanks.textContent = '';
+          newsletterUnsub.hidden = true;
+        }
+      }
+
+      function paintOwner() {
+        const rows = loadSubscriptions(localStorage);
+        const empty = document.getElementById('newsletter-owner-empty');
+        const table = document.getElementById('newsletter-owner-table');
+        const body = document.getElementById('newsletter-owner-rows');
+        body.replaceChildren();
+        empty.hidden = rows.length > 0;
+        table.hidden = rows.length === 0;
+        for (const row of rows) {
+          const tr = document.createElement('tr');
+          const email = document.createElement('td');
+          email.textContent = row.email;
+          const date = document.createElement('td');
+          date.textContent = row.date;
+          tr.append(email, date);
+          body.append(tr);
+        }
+      }
+
+      newsletterForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const invalid = emailError(newsletterEmail.value);
+        if (invalid) {
+          newsletterError.textContent = invalid;
+          newsletterEmail.focus();
+          return;
+        }
+        const result = subscribe(loadSubscriptions(localStorage), {
+          email: newsletterEmail.value,
+          subscribedAt: new Date().toISOString(),
+        });
+        if (!result.ok) {
+          newsletterError.textContent = result.error || ALREADY_SUBSCRIBED;
+          return;
+        }
+        saveSubscriptions(localStorage, result.subscriptions);
+        saveCurrentEmail(localStorage, result.email);
+        newsletterError.textContent = '';
+        paintNewsletter();
+        if (ownerMode) paintOwner();
+      });
+
+      newsletterUnsub.addEventListener('click', () => {
+        const current = loadCurrentEmail(localStorage);
+        const next = unsubscribe(loadSubscriptions(localStorage), current);
+        saveSubscriptions(localStorage, next);
+        saveCurrentEmail(localStorage, '');
+        newsletterEmail.value = '';
+        paintNewsletter();
+        if (ownerMode) paintOwner();
+      });
+
+      document.getElementById('newsletter-download').addEventListener('click', () => {
+        const blob = new Blob([csvText(loadSubscriptions(localStorage))], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'subscribers.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+
+      try {
+        paintNewsletter();
+      } catch {
+        paintNewsletter();
+      }
+      if (ownerMode) {
+        ownerView.hidden = false;
+        try {
+          paintOwner();
+        } catch {
+          paintOwner();
+        }
+      }
+
     </script>
   </body>
 </html>
