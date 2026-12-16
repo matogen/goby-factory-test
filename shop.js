@@ -77,29 +77,75 @@ export function cartCount(cart) {
   return (cart || []).reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
 }
 
+export function roundHalfUp(amount, numerator, denominator) {
+  const product = Math.trunc(amount) * numerator;
+  return Math.floor((product + Math.floor(denominator / 2)) / denominator);
+}
+
+export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '' } = {}) {
+  const subtotal = Math.max(0, Math.trunc(Number(subtotalCents) || 0));
+  const count = Math.max(0, Math.trunc(Number(itemCount) || 0));
+  const code = String(promo ?? '').trim().toUpperCase();
+  let promoError = '';
+  let promoApplied = false;
+  if (code && code !== PROMO_CODE) promoError = 'That code is not valid';
+  const volumePercent = count >= 10 ? 10 : (count >= 5 ? 5 : 0);
+  const volumeDiscountCents = volumePercent ? roundHalfUp(subtotal, volumePercent, 100) : 0;
+  const afterVolume = subtotal - volumeDiscountCents;
+  let promoDiscountCents = 0;
+  if (code === PROMO_CODE) {
+    promoApplied = true;
+    promoDiscountCents = roundHalfUp(afterVolume, 10, 100);
+  }
+  const discountCents = volumeDiscountCents + promoDiscountCents;
+  const goodsCents = subtotal - discountCents;
+  const deliveryCents = goodsCents >= FREE_DELIVERY_FROM_CENTS ? 0 : (goodsCents > 0 ? DELIVERY_CENTS : 0);
+  const vatCents = roundHalfUp(goodsCents, 15, 115);
+  const totalCents = goodsCents + deliveryCents;
+  return {
+    subtotalCents: subtotal,
+    itemCount: count,
+    volumePercent,
+    volumeDiscountCents,
+    promoDiscountCents,
+    discountCents,
+    goodsCents,
+    deliveryCents,
+    vatCents,
+    totalCents,
+    promoError,
+    promoApplied,
+  };
+}
+
+export function totalsText(priced) {
+  const rows = [`Subtotal ${formatMoney(priced.subtotalCents)}`];
+  if (priced.volumeDiscountCents > 0) {
+    rows.push(`Volume discount ${priced.volumePercent}% ${formatMoney(priced.volumeDiscountCents)}`);
+  }
+  if (priced.promoDiscountCents > 0) {
+    rows.push(`Promo code ${formatMoney(priced.promoDiscountCents)}`);
+  }
+  rows.push(`Delivery ${formatMoney(priced.deliveryCents)}`);
+  rows.push(`Total ${formatMoney(priced.totalCents)}`);
+  rows.push(`Includes VAT ${formatMoney(priced.vatCents)}`);
+  return rows;
+}
+
 export function quote(cart, promo = '') {
   const lines = [];
   let subtotalCents = 0;
+  let itemCount = 0;
   for (const line of cart || []) {
     const product = productById(line.id);
     if (!product) continue;
     const qty = Math.max(0, Math.trunc(Number(line.qty) || 0));
     const lineCents = product.priceCents * qty;
     subtotalCents += lineCents;
+    itemCount += qty;
     lines.push({ id: product.id, name: product.name, qty, priceCents: product.priceCents, lineCents });
   }
-  const code = String(promo ?? '').trim().toUpperCase();
-  let promoError = '';
-  let promoApplied = false;
-  let discountCents = 0;
-  if (code && code !== PROMO_CODE) promoError = 'That code is not valid';
-  if (code === PROMO_CODE) {
-    promoApplied = true;
-    discountCents = Math.round(subtotalCents * 10 / 100);
-  }
-  const deliveryCents = subtotalCents >= FREE_DELIVERY_FROM_CENTS ? 0 : (subtotalCents > 0 ? DELIVERY_CENTS : 0);
-  const totalCents = subtotalCents - discountCents + deliveryCents;
-  return { lines, subtotalCents, discountCents, deliveryCents, totalCents, promoError, promoApplied };
+  return { lines, ...priceBreakdown({ subtotalCents, itemCount, promo }) };
 }
 
 function digits(value) {
@@ -157,8 +203,13 @@ export function placeOrder({ cart, orders, fields, now = new Date() }) {
     postal: String(fields.postal).trim(),
     items: priced.lines.map((line) => ({ id: line.id, name: line.name, qty: line.qty, lineCents: line.lineCents })),
     subtotalCents: priced.subtotalCents,
+    volumePercent: priced.volumePercent,
+    volumeDiscountCents: priced.volumeDiscountCents,
+    promoDiscountCents: priced.promoDiscountCents,
     discountCents: priced.discountCents,
+    goodsCents: priced.goodsCents,
     deliveryCents: priced.deliveryCents,
+    vatCents: priced.vatCents,
     totalCents: priced.totalCents,
     status: 'New',
     statusChangedAt: dateTimeKey(now),
@@ -203,7 +254,7 @@ function csvCell(value) {
 }
 
 export function toCsv(orders) {
-  const rows = ['order,date,name,email,cellphone,items,total,status'];
+  const rows = ['order,date,name,email,cellphone,items,total,status,discount,vat'];
   for (const order of orders || []) {
     const items = (order.items || []).map((item) => `${item.name} x ${item.qty}`).join('; ');
     rows.push([
@@ -215,6 +266,8 @@ export function toCsv(orders) {
       items,
       formatMoney(order.totalCents),
       order.status,
+      formatMoney(order.discountCents),
+      formatMoney(order.vatCents),
     ].map(csvCell).join(','));
   }
   return rows.join('\n');

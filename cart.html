@@ -21,12 +21,12 @@
       <h1>Cart</h1>
       <p id="empty">Your cart is empty. <a href="shop.html">Back to the shop</a></p>
       <div id="lines"></div>
-      <div id="totals" hidden></div>
+      <div id="totals" hidden aria-live="polite" aria-label="Cart totals"></div>
       <p id="checkout-wrap" hidden><a class="button" href="checkout.html">Checkout</a></p>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { formatMoney, quote, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY } from './shop.js';
+      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY } from './shop.js';
       const empty = document.getElementById('empty');
       const lines = document.getElementById('lines');
       const totals = document.getElementById('totals');
@@ -78,9 +78,9 @@
           lines.append(row);
         }
         totals.replaceChildren();
-        for (const [label, cents] of [['Subtotal', priced.subtotalCents], ['Delivery', priced.deliveryCents], ['Total', priced.totalCents]]) {
+        for (const line of totalsText(priced)) {
           const p = document.createElement('p');
-          p.textContent = `${label} ${formatMoney(cents)}`;
+          p.textContent = line;
           totals.append(p);
         }
       }
