@@ -93,3 +93,8 @@ test('page has a small footer that says Made with Goby and opens goby.chat in a 
   assert.match(body, /flex-direction:\s*column/);
   assert.match(style, /footer\s*\{[^}]*margin-top:\s*auto/, 'footer should be pushed to the bottom of the page');
 });
+
+test('browser tab says Goby factory test', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<title>Goby factory test<\/title>/);
+});
