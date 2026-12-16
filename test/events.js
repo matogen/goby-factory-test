@@ -72,7 +72,7 @@ export function buildEvents(today = new Date()) {
       venue: 'Maboneng Loft',
       city: 'Johannesburg',
       description: 'A small table for people planning the months ahead.',
-      seats: 12,
+      seats: 4,
     },
     {
       name: 'Beachfront evening',
