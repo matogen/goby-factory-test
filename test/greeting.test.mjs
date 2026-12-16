@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { greeting, todayLine, yearEndLine, copyButtonLabel, COPY_RESET_MS } from '../site/greeting.js';
+import { greeting, todayLine, yearEndLine, lastUpdatedLine, copyButtonLabel, COPY_RESET_MS } from '../site/greeting.js';
 
 test('greets a name', () => assert.equal(greeting('Ann'), 'Welcome, Ann!'));
 test('greets someone without a name', () => assert.equal(greeting(''), 'Welcome!'));
@@ -120,4 +120,18 @@ test('a light grey line sits between the greeting area and the footer', () => {
   const line = footer.match(/border-top:\s*1px solid (#[0-9a-fA-F]{6})/);
   assert.ok(line, 'footer should have a thin top line separating it from the greeting area');
   assert.ok(luminance(line[1]) > 0.55 && luminance(line[1]) < 0.85, `line ${line[1]} should be light grey`);
+});
+
+test('a small Last updated note sits under the copy button and uses the date line format', () => {
+  const date = new Date(2026, 11, 16);
+  assert.equal(lastUpdatedLine(date), 'Last updated Wednesday, 16 December 2026');
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const button = html.indexOf('id="copy-greeting"');
+  const note = html.indexOf('id="last-updated"');
+  const today = html.indexOf('id="today"');
+  assert.ok(button !== -1 && note > button, 'Last updated note should sit under the copy button');
+  assert.ok(today === -1 || note < today, 'Last updated note should sit directly under the copy button');
+  assert.match(html, /lastUpdatedLine/);
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  assert.match(style, /#last-updated\s*\{[^}]*font-size:\s*0\.85rem/);
 });
