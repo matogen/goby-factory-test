@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Help article</title>
+    <link rel="stylesheet" href="shop.css" />
+  </head>
+  <body>
+    <header>
+      <a href="index.html">Home</a>
+      <a href="shop.html">Shop</a>
+      <a href="help.html">Help</a>
+    </header>
+    <main>
+      <p><a href="help.html">Back to help</a></p>
+      <p id="missing-article" hidden>We could not find that article. <a href="help.html">Back to help</a></p>
+      <article id="article-detail" hidden>
+        <h1 id="article-title"></h1>
+        <p id="article-p1"></p>
+        <p id="article-p2"></p>
+      </article>
+    </main>
+    <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
+    <script type="module">
+      import { articleById } from './help.js';
+
+      const params = new URLSearchParams(window.location.search);
+      const article = articleById(params.get('id') || '');
+      const missing = document.getElementById('missing-article');
+      const detail = document.getElementById('article-detail');
+
+      if (!article) {
+        missing.hidden = false;
+        detail.hidden = true;
+        document.title = 'Help article';
+      } else {
+        missing.hidden = true;
+        detail.hidden = false;
+        document.title = article.title;
+        document.getElementById('article-title').textContent = article.title;
+        document.getElementById('article-p1').textContent = article.paragraphs[0];
+        document.getElementById('article-p2').textContent = article.paragraphs[1];
+      }
+    </script>
+  </body>
+</html>
