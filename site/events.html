@@ -145,7 +145,7 @@
         document.getElementById('reservation-line').textContent = line;
         document.getElementById('give-up').hidden = !mine;
         reserveForm.hidden = left === 0 || Boolean(mine);
-        waitForm.hidden = left > 0 || Boolean(mine);
+        waitForm.hidden = left > 0;
         document.getElementById('wait-note').hidden = !waiting;
       }
       function paint() {
