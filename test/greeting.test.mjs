@@ -133,5 +133,9 @@ test('a small Last updated note sits under the copy button and uses the date lin
   assert.ok(today === -1 || note < today, 'Last updated note should sit directly under the copy button');
   assert.match(html, /lastUpdatedLine/);
   const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
-  assert.match(style, /#last-updated\s*\{[^}]*font-size:\s*0\.85rem/);
+  const rule = style.match(/#last-updated\s*\{([^}]*)\}/);
+  assert.ok(rule, 'Last updated note should have its own style');
+  assert.match(rule[1], /font-size:\s*0\.75rem/, 'note should be smaller than the button');
+  assert.match(rule[1], /font-style:\s*italic/, 'note should be italic');
+  assert.match(rule[1], /color:\s*#9aa1ab/, 'note should be grey so it looks secondary');
 });
