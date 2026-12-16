@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { greeting, todayLine, copyButtonLabel, COPY_RESET_MS } from '../site/greeting.js';
+import { greeting, todayLine, yearEndLine, copyButtonLabel, COPY_RESET_MS } from '../site/greeting.js';
 
 test('greets a name', () => assert.equal(greeting('Ann'), 'Welcome, Ann!'));
 test('greets someone without a name', () => assert.equal(greeting(''), 'Welcome!'));
@@ -9,6 +9,24 @@ test('greets someone without a name', () => assert.equal(greeting(''), 'Welcome!
 test('shows today under the greeting in English', () => {
   const date = new Date(2026, 11, 15);
   assert.equal(todayLine(date), 'Today is Tuesday, 15 December 2026');
+});
+
+test('shows how many days are left in this year under the date', () => {
+  const date = new Date(2026, 11, 16);
+  assert.equal(yearEndLine(date), '16 days left in 2026');
+});
+
+test('says day, not days, when one day is left', () => {
+  const date = new Date(2026, 11, 31);
+  assert.equal(yearEndLine(date), '1 day left in 2026');
+});
+
+test('page shows the year-end line directly under the date', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const today = html.indexOf('id="today"');
+  const yearEnd = html.indexOf('id="year-end"');
+  assert.ok(today !== -1 && yearEnd > today, 'year-end line should sit under the date');
+  assert.match(html, /yearEndLine/);
 });
 
 test('shortens a name longer than 20 characters', () => {

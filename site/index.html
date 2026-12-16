@@ -18,15 +18,17 @@
       <h1 id="greeting">Welcome!</h1>
       <p><button type="button" id="copy-greeting">Copy greeting</button></p>
       <p id="today"></p>
+      <p id="year-end"></p>
       <p>This page exists to test Goby's delivery from request to live.</p>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Made with Goby</a></footer>
     <script type="module">
-      import { greeting, todayLine, copyButtonLabel, COPY_RESET_MS } from './greeting.js';
+      import { greeting, todayLine, yearEndLine, copyButtonLabel, COPY_RESET_MS } from './greeting.js';
       const params = new URLSearchParams(location.search);
       const greetingEl = document.getElementById('greeting');
       greetingEl.textContent = greeting(params.get('name'));
       document.getElementById('today').textContent = todayLine();
+      document.getElementById('year-end').textContent = yearEndLine();
       const copyButton = document.getElementById('copy-greeting');
       let resetTimer;
       copyButton.addEventListener('click', async () => {
