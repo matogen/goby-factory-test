@@ -1,0 +1,30 @@
+body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: flex; flex-direction: column; color: #c5cad3; background: #12141a; }
+a { color: #8fbfa8; }
+button, .button { color: #12141a; background: #f5f7fa; font: inherit; font-size: 1rem; padding: 0.6rem 1rem; min-height: 44px; border: 0; border-radius: 4px; cursor: pointer; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #8fbfa8; outline-offset: 2px; }
+header { display: flex; gap: 1rem; align-items: center; padding: 1rem; border-bottom: 1px solid #2a2e38; }
+header a { text-decoration: none; }
+.cart-link { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; }
+main { padding: 1rem; max-width: 64rem; }
+h1, h2 { color: #8fbfa8; }
+.controls { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
+@media (min-width: 40rem) { .controls { grid-template-columns: 1fr 12rem 14rem; } }
+label { display: block; font-size: 0.9rem; margin-bottom: 0.25rem; }
+input, select { width: 100%; box-sizing: border-box; font: inherit; color: #12141a; background: #f5f7fa; padding: 0.55rem; min-height: 44px; border: 0; border-radius: 4px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }
+.card { background: #1c2028; border-radius: 8px; padding: 1rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.swatch { aspect-ratio: 1.4; display: grid; place-items: center; border-radius: 6px; color: #12141a; font-weight: 700; font-size: 1.75rem; }
+.price { font-size: 1.125rem; color: #f5f7fa; }
+.muted { color: #9aa1ab; }
+.error { color: #e7b3a8; min-height: 1.25rem; margin: 0.25rem 0 0; }
+.line, .totals { display: grid; gap: 0.5rem; padding: 0.75rem 0; border-top: 1px solid #2a2e38; }
+.qty { display: flex; align-items: center; gap: 0.5rem; }
+.qty span { min-width: 1.5rem; text-align: center; }
+form .field { margin-top: 0.75rem; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.6rem 0.4rem; border-bottom: 1px solid #2a2e38; vertical-align: top; }
+.stats { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+.stat { background: #1c2028; padding: 0.75rem 1rem; border-radius: 8px; min-width: 8rem; }
+.stat strong { display: block; color: #f5f7fa; font-size: 1.25rem; }
+footer { margin-top: auto; padding: 1rem; border-top: 1px solid #c5cad3; font-size: 0.85rem; }
+footer a { color: #c5cad3; }
