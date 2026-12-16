@@ -98,6 +98,28 @@ export function emptySearchMessage(query) {
   return `No articles match '${query}'`;
 }
 
+
+export function highlightSegments(text, query) {
+  const source = String(text ?? '');
+  const needle = String(query || '').trim();
+  if (!needle) return [{ text: source, match: false }];
+  const lower = source.toLowerCase();
+  const n = needle.toLowerCase();
+  const parts = [];
+  let i = 0;
+  while (i < source.length) {
+    const found = lower.indexOf(n, i);
+    if (found === -1) {
+      parts.push({ text: source.slice(i), match: false });
+      break;
+    }
+    if (found > i) parts.push({ text: source.slice(i, found), match: false });
+    parts.push({ text: source.slice(found, found + needle.length), match: true });
+    i = found + needle.length;
+  }
+  return parts;
+}
+
 export function recordVote(votes, articleId, choice) {
   const next = { ...votes };
   const current = next[articleId] ? { ...next[articleId] } : { yes: 0, no: 0 };
