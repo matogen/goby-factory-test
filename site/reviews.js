@@ -120,7 +120,7 @@ export function saveReviews(storage, reviews) {
   storage.setItem(REVIEWS_KEY, JSON.stringify(reviews));
 }
 
-export const PAGE_SIZE = 5;
+export const PAGE_SIZE = 3;
 
 export function reviewsForProduct(reviews, productId) {
   return (Array.isArray(reviews) ? reviews : []).filter((review) => (
@@ -132,6 +132,8 @@ export function sortReviews(reviews, sort) {
   const list = Array.isArray(reviews) ? [...reviews] : [];
   if (sort === 'highest') {
     list.sort((a, b) => b.stars - a.stars || String(b.writtenAt).localeCompare(String(a.writtenAt)));
+  } else if (sort === 'lowest') {
+    list.sort((a, b) => a.stars - b.stars || String(b.writtenAt).localeCompare(String(a.writtenAt)));
   } else {
     list.sort((a, b) => String(b.writtenAt).localeCompare(String(a.writtenAt)));
   }
