@@ -77,4 +77,6 @@ test('newsletter box sits above the footer on the main page', () => {
   assert.match(html, />Unsubscribe</);
   assert.match(html, /index\.html\?owner=1|owner=1/);
   assert.match(html, /Download CSV/);
+  assert.match(html, /id="newsletter-form"[^>]*novalidate/);
+  assert.match(html, /id="newsletter-email-error"/);
 });
