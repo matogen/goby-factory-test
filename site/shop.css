@@ -42,3 +42,11 @@ fieldset input { width: auto; min-height: 44px; min-width: 44px; }
 .review-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .hint { color: #9aa1ab; margin: 0.25rem 0 0; }
 #write-review h2 { font-size: 1.25rem; }
+
+#read-reviews h2 { font-size: 1.25rem; }
+#read-reviews label { display: block; margin-top: 0.75rem; }
+#review-sort { min-height: 44px; }
+#review-list { list-style: none; padding: 0; margin: 1rem 0; }
+#review-list li { border-top: 1px solid #2a2e38; padding: 0.75rem 0; }
+#review-list .review-name { font-weight: 600; margin: 0; }
+#review-more { min-height: 44px; }

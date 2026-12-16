@@ -13,6 +13,11 @@ import {
   loadReviews,
   saveReviews,
   REVIEWS_KEY,
+  reviewsForProduct,
+  sortReviews,
+  visibleReviews,
+  moreReviewsRemain,
+  PAGE_SIZE,
 } from '../site/reviews.js';
 import { ratingFor } from '../site/shop.js';
 
@@ -125,4 +130,78 @@ test('each product page has a Write a review form under the stars', () => {
   assert.match(page, /aria-required="true"/);
   assert.match(page, /Delete my review/);
   assert.match(page, /name="stars"/);
+});
+
+function sample(id, productId, stars, writtenAt, extra = {}) {
+  return {
+    id,
+    productId,
+    name: id,
+    text: longEnough,
+    stars,
+    writtenAt,
+    ...extra,
+  };
+}
+
+test('reviews for a product are listed newest first with name, stars, date and text', () => {
+  const list = [
+    sample('old', 'mug', 3, '2026-01-01T00:00:00.000Z'),
+    sample('new', 'mug', 5, '2026-12-01T00:00:00.000Z'),
+    sample('other', 'cap', 4, '2026-12-02T00:00:00.000Z'),
+  ];
+  const forMug = reviewsForProduct(list, 'mug');
+  assert.equal(forMug.length, 2);
+  const sorted = sortReviews(forMug, 'newest');
+  assert.equal(sorted[0].id, 'new');
+  assert.equal(sorted[0].name, 'new');
+  assert.equal(sorted[0].stars, 5);
+  assert.equal(sorted[0].text, longEnough);
+  assert.equal(reviewDate(sorted[0].writtenAt, new Date(2026, 11, 1)), 'Tuesday, 1 December 2026');
+});
+
+test('reviews can be sorted by highest or lowest rating, showing at most 3 until Show more', () => {
+  const list = Array.from({ length: 7 }, (_, i) => sample(
+    `r${i}`,
+    'mug',
+    (i % 5) + 1,
+    `2026-01-${String(i + 1).padStart(2, '0')}T00:00:00.000Z`,
+  ));
+  const highest = sortReviews(reviewsForProduct(list, 'mug'), 'highest');
+  assert.equal(highest[0].stars >= highest[1].stars, true);
+  const lowest = sortReviews(reviewsForProduct(list, 'mug'), 'lowest');
+  assert.equal(lowest[0].stars <= lowest[1].stars, true);
+  assert.equal(lowest[0].stars, Math.min(...lowest.map((r) => r.stars)));
+  assert.equal(PAGE_SIZE, 3);
+  const first = visibleReviews(highest, PAGE_SIZE);
+  assert.equal(first.length, 3);
+  assert.equal(moreReviewsRemain(highest, PAGE_SIZE), true);
+  const next = visibleReviews(highest, PAGE_SIZE * 2);
+  assert.equal(next.length, 6);
+  assert.equal(moreReviewsRemain(highest, PAGE_SIZE * 2), true);
+  const last = visibleReviews(highest, PAGE_SIZE * 3);
+  assert.equal(last.length, 7);
+  assert.equal(moreReviewsRemain(highest, PAGE_SIZE * 3), false);
+});
+
+test('hidden reviews are not listed on the product page', () => {
+  const list = [
+    sample('shown', 'mug', 4, '2026-12-01T00:00:00.000Z'),
+    sample('hidden', 'mug', 5, '2026-12-02T00:00:00.000Z', { hidden: true }),
+  ];
+  assert.deepEqual(reviewsForProduct(list, 'mug').map((r) => r.id), ['shown']);
+});
+
+test('the product page lists reviews under the form with sort and Show more', () => {
+  const page = readFileSync(new URL('../site/product.html', import.meta.url), 'utf8');
+  const formAt = page.indexOf('id="review-form"');
+  const listAt = page.indexOf('id="review-list"');
+  assert.ok(formAt > 0);
+  assert.ok(listAt > formAt);
+  assert.match(page, /id="review-sort"/);
+  assert.match(page, />Newest</);
+  assert.match(page, />Highest rating</);
+  assert.match(page, />Lowest rating</);
+  assert.match(page, /id="review-more"/);
+  assert.match(page, /Show more/);
 });
