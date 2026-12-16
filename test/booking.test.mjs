@@ -15,6 +15,8 @@ import {
   bannerLine,
   myBooking,
   bookingsCsv,
+  dayFilterButtons,
+  bookingsForFilter,
   loadState,
   saveState,
   isBooked,
@@ -164,3 +166,30 @@ test('the main page shows a booking banner at the top only when the visitor hold
   assert.match(home, /bannerLine/);
   assert.match(home, /myBooking/);
 });
+
+test('owner can filter bookings by day and download only what is shown', () => {
+  const bookings = [
+    { date: '2026-12-18', time: '09:00', name: 'Bea', email: 'bea@example.com', topic: 'Later' },
+    { date: '2026-12-17', time: '11:00', name: 'Cy', email: 'cy@example.com', topic: '' },
+    { date: '2026-12-17', time: '10:30', name: 'Ada', email: 'ada@example.com', topic: 'Hello' },
+  ];
+  const buttons = dayFilterButtons(bookings);
+  assert.equal(buttons[0].label, 'All');
+  assert.equal(buttons[0].key, 'all');
+  assert.equal(buttons[1].label, 'Thu 17 Dec (2)');
+  assert.equal(buttons[1].key, '2026-12-17');
+  assert.equal(buttons[2].label, 'Fri 18 Dec (1)');
+  const shown = bookingsForFilter(bookings, '2026-12-17');
+  assert.deepEqual(shown.map((booking) => booking.time), ['10:30', '11:00']);
+  const csv = bookingsCsv(shown);
+  assert.match(csv, /2026-12-17,10:30,Ada/);
+  assert.doesNotMatch(csv, /2026-12-18/);
+  assert.equal(bookingsForFilter(bookings, 'all').length, 3);
+  assert.equal(bookingsForFilter(bookings, 'missing').length, 0);
+
+  const page = readFileSync(new URL('../site/book.html', import.meta.url), 'utf8');
+  assert.match(page, /id="day-filters"/);
+  assert.match(page, /dayFilterButtons/);
+  assert.match(page, /bookingsForFilter/);
+});
+
