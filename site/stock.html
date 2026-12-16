@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stock</title>
+    <link rel="stylesheet" href="shop.css" />
+    <style>.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }</style>
+  </head>
+  <body>
+    <header>
+      <a href="index.html">Home</a>
+      <a href="shop.html">Shop</a>
+      <a href="help.html">Help</a>
+      <a class="cart-link" href="cart.html" id="cart-link">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.2 6l.4 2h12.7l-1.5 7H8.1L6.2 6zM5.2 4H2V2h4l1.2 6H20l2-8H5.2z"/></svg>
+        <span id="cart-count">0</span>
+        <span class="visually-hidden">items in cart</span>
+      </a>
+    </header>
+    <main>
+      <h1>Stock</h1>
+      <p id="locked">This page is for the shop owner.</p>
+      <div id="owner" hidden>
+        <p><button type="button" id="download">Download CSV</button></p>
+        <div style="overflow-x:auto">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">Stock</th>
+                <th scope="col">Change</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody id="stock-rows"></tbody>
+          </table>
+        </div>
+        <template id="stock-row-template">
+          <tr>
+            <th scope="row"></th>
+            <td><label><span class="visually-hidden">Stock</span><input type="number" min="0" max="999" step="1" inputmode="numeric" /></label></td>
+            <td>
+              <button type="button" data-delta="-1" aria-label="Decrease">−</button>
+              <button type="button" data-delta="1" aria-label="Increase">+</button>
+            </td>
+            <td><span class="low-label">Low</span></td>
+          </tr>
+        </template>
+      </div>
+    </main>
+    <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
+    <script type="module">
+      import {
+        PRODUCTS,
+        VOUCHER_PRODUCTS,
+        cartCount,
+        readJson,
+        writeJson,
+        CART_KEY,
+        STOCK_KEY,
+        loadStock,
+        stockFor,
+        isLowStock,
+        setStock,
+        changeStock,
+        stockCsv,
+      } from './shop.js';
+
+      const count = document.getElementById('cart-count');
+      const n = cartCount(readJson(localStorage, CART_KEY, []));
+      count.textContent = String(n);
+      document.getElementById('cart-link').setAttribute('aria-label', `Cart, ${n} items`);
+
+      const owner = new URLSearchParams(location.search).get('owner') === '1';
+      document.getElementById('locked').hidden = owner;
+      document.getElementById('owner').hidden = !owner;
+
+      const catalogue = [...PRODUCTS, ...VOUCHER_PRODUCTS];
+      const template = document.getElementById('stock-row-template');
+
+      function save(stock) {
+        writeJson(localStorage, STOCK_KEY, stock);
+        return stock;
+      }
+
+      function paint() {
+        const stock = loadStock(localStorage);
+        const body = document.getElementById('stock-rows');
+        body.replaceChildren();
+        for (const product of catalogue) {
+          const qty = stockFor(stock, product.id);
+          const row = template.content.firstElementChild.cloneNode(true);
+          if (isLowStock(qty)) row.classList.add('low');
+          const nameCell = row.querySelector('th');
+          nameCell.textContent = product.name;
+          const input = row.querySelector('input');
+          input.value = String(qty);
+          input.setAttribute('aria-label', `Stock for ${product.name}`);
+          input.addEventListener('change', () => {
+            save(setStock(loadStock(localStorage), product.id, input.value));
+            paint();
+          });
+          const minus = row.querySelector('[data-delta="-1"]');
+          const plus = row.querySelector('[data-delta="1"]');
+          minus.setAttribute('aria-label', `Decrease stock for ${product.name}`);
+          plus.setAttribute('aria-label', `Increase stock for ${product.name}`);
+          minus.disabled = qty <= 0;
+          plus.disabled = qty >= 999;
+          minus.addEventListener('click', () => {
+            save(changeStock(loadStock(localStorage), product.id, -1));
+            paint();
+          });
+          plus.addEventListener('click', () => {
+            save(changeStock(loadStock(localStorage), product.id, 1));
+            paint();
+          });
+          row.querySelector('.low-label').hidden = !isLowStock(qty);
+          body.append(row);
+        }
+      }
+
+      document.getElementById('download').addEventListener('click', () => {
+        const csv = stockCsv(loadStock(localStorage));
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'stock.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+
+      if (owner) paint();
+    </script>
+  </body>
+</html>
