@@ -1,5 +1,5 @@
 import { dateLine } from './greeting.js';
-import { ratingFor, setRating } from './shop.js';
+import { productById, ratingFor, setRating } from './shop.js';
 
 export const NAME_LIMIT = 40;
 export const REVIEW_MIN = 20;
@@ -68,6 +68,7 @@ export function saveReview(reviews, input, ratings = {}) {
     text: input.text.trim(),
     stars: chosen,
     writtenAt: previous?.writtenAt || input.writtenAt,
+    hidden: Boolean(previous?.hidden),
   };
   const nextReviews = [entry, ...list.filter((review) => review.productId !== productId)];
   const nextRatings = alreadyRated ? ratings : setRating(ratings, productId, chosen);
@@ -150,4 +151,42 @@ export function visibleReviews(reviews, limit) {
 export function moreReviewsRemain(reviews, limit) {
   const list = Array.isArray(reviews) ? reviews : [];
   return list.length > Number(limit);
+}
+
+export function reviewProductName(productId) {
+  return productById(productId)?.name || String(productId || '');
+}
+
+export function ownerReviews(reviews, productId = '') {
+  const list = (Array.isArray(reviews) ? reviews : []).filter(Boolean);
+  const wanted = typeof productId === 'string' ? productId : '';
+  const filtered = wanted ? list.filter((review) => review.productId === wanted) : list;
+  return sortReviews(filtered, 'newest');
+}
+
+export function setReviewHidden(reviews, id, hidden) {
+  return (Array.isArray(reviews) ? reviews : []).map((review) => (
+    review?.id === id ? { ...review, hidden: Boolean(hidden) } : review
+  ));
+}
+
+function csvCell(value) {
+  const raw = String(value ?? '');
+  if (/[",\n]/.test(raw)) return `"${raw.replaceAll('"', '""')}"`;
+  return raw;
+}
+
+export function reviewsToCsv(reviews) {
+  const rows = ['product,name,stars,date,text,hidden'];
+  for (const review of ownerReviews(reviews)) {
+    rows.push([
+      reviewProductName(review.productId),
+      review.name,
+      review.stars,
+      reviewDate(review.writtenAt),
+      review.text,
+      review.hidden ? 'yes' : 'no',
+    ].map(csvCell).join(','));
+  }
+  return rows.join('\n');
 }
