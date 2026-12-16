@@ -21,12 +21,13 @@
       <h1>Cart</h1>
       <p id="empty">Your cart is empty. <a href="shop.html">Back to the shop</a></p>
       <div id="lines"></div>
+      <p id="points-balance" aria-live="polite"></p>
       <div id="totals" hidden aria-live="polite" aria-label="Cart totals"></div>
       <p id="checkout-wrap" hidden><a class="button" href="checkout.html">Checkout</a></p>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY } from './shop.js';
+      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY, POINTS_KEY } from './shop.js';
       const empty = document.getElementById('empty');
       const lines = document.getElementById('lines');
       const totals = document.getElementById('totals');
@@ -37,8 +38,10 @@
       function save(next) { writeJson(localStorage, CART_KEY, next); paint(); }
       function paint() {
         const current = cart();
+        const pointsBalance = Math.max(0, Math.trunc(Number(readJson(localStorage, POINTS_KEY, 0)) || 0));
         const priced = quote(current, '');
         const n = cartCount(current);
+        document.getElementById('points-balance').textContent = `Your points ${pointsBalance}`;
         count.textContent = String(n);
         cartLink.setAttribute('aria-label', `Cart, ${n} items`);
         lines.replaceChildren();
@@ -78,7 +81,7 @@
           lines.append(row);
         }
         totals.replaceChildren();
-        for (const line of totalsText(priced)) {
+        for (const line of totalsText(priced, { pointsBalance })) {
           const p = document.createElement('p');
           p.textContent = line;
           totals.append(p);

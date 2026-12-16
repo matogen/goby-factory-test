@@ -402,3 +402,96 @@ test('product page has 1 to 5 stars and shop cards show the rating summary', () 
   assert.match(shop, /ratingSummary/);
   assert.match(shop, /className = 'rating'/);
 });
+
+test('loyalty earns one point for every full R 10.00 of goods after discounts, not delivery', () => {
+  const notebook = quote([{ id: 'notebook', qty: 1 }], '');
+  assert.equal(notebook.goodsCents, 8900);
+  assert.equal(notebook.deliveryCents, 6000);
+  assert.equal(notebook.pointsEarned, 8);
+  const discounted = quote([{ id: 'notebook', qty: 1 }], 'GOBY10');
+  assert.equal(discounted.goodsCents, 8010);
+  assert.equal(discounted.pointsEarned, 8);
+  const leftover = priceBreakdown({ subtotalCents: 1999, itemCount: 1, promo: '' });
+  assert.equal(leftover.pointsEarned, 1);
+  const exactTen = priceBreakdown({ subtotalCents: 1000, itemCount: 1, promo: '' });
+  assert.equal(exactTen.pointsEarned, 1);
+  const underTen = priceBreakdown({ subtotalCents: 999, itemCount: 1, promo: '' });
+  assert.equal(underTen.pointsEarned, 0);
+});
+
+test('points spend at R 0.50 each, whole points only, and never more than half the goods', () => {
+  const priced = priceBreakdown({ subtotalCents: 20000, itemCount: 1, promo: '', spendPoints: 10 });
+  assert.equal(priced.pointsSpent, 10);
+  assert.equal(priced.pointsDiscountCents, 500);
+  assert.equal(priced.totalCents, 20000 - 500 + 6000);
+  const fraction = priceBreakdown({ subtotalCents: 20000, itemCount: 1, promo: '', spendPoints: 3.9 });
+  assert.equal(fraction.pointsSpent, 3);
+  const tooMany = priceBreakdown({ subtotalCents: 20000, itemCount: 1, promo: '', spendPoints: 201 });
+  assert.equal(tooMany.pointsError, 'You can spend at most 200 points on this order');
+  assert.equal(tooMany.pointsSpent, 0);
+  const half = priceBreakdown({ subtotalCents: 99, itemCount: 1, promo: '', spendPoints: 1 });
+  assert.equal(half.pointsError, 'You can spend at most 0 points on this order');
+});
+
+test('points are only earned on what was paid for with money', () => {
+  const paid = priceBreakdown({ subtotalCents: 20000, itemCount: 1, promo: '', spendPoints: 20 });
+  assert.equal(paid.pointsDiscountCents, 1000);
+  assert.equal(paid.moneyGoodsCents, 19000);
+  assert.equal(paid.pointsEarned, 19);
+});
+
+test('placing an order spends and earns exact points and returns the new balance', () => {
+  const placed = placeOrder({
+    cart: [{ id: 'notebook', qty: 1 }],
+    orders: [],
+    pointsBalance: 10,
+    fields: {
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      cellphone: '0821234567',
+      street: '1 Loop Street',
+      suburb: 'Gardens',
+      city: 'Cape Town',
+      postal: '8001',
+      promo: '',
+      points: '4',
+    },
+    now: new Date(2026, 11, 16),
+  });
+  assert.equal(placed.ok, true);
+  assert.equal(placed.order.pointsSpent, 4);
+  assert.equal(placed.order.pointsDiscountCents, 200);
+  assert.equal(placed.order.pointsEarned, 8);
+  assert.equal(placed.order.pointsBalance, 14);
+  assert.equal(placed.pointsBalance, 14);
+  const overBalance = placeOrder({
+    cart: [{ id: 'notebook', qty: 1 }],
+    orders: [],
+    pointsBalance: 2,
+    fields: {
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      cellphone: '0821234567',
+      street: '1 Loop Street',
+      suburb: 'Gardens',
+      city: 'Cape Town',
+      postal: '8001',
+      promo: '',
+      points: '4',
+    },
+  });
+  assert.equal(overBalance.ok, false);
+  assert.equal(overBalance.quote.pointsError, 'You do not have that many points');
+});
+
+test('the basket and confirmation show the points balance', () => {
+  const cart = readFileSync(new URL('../site/cart.html', import.meta.url), 'utf8');
+  const checkout = readFileSync(new URL('../site/checkout.html', import.meta.url), 'utf8');
+  assert.match(cart, /POINTS_KEY/);
+  assert.match(cart, /id="points-balance"/);
+  assert.match(checkout, /id="points"/);
+  assert.match(checkout, /id="points-balance"/);
+  assert.match(checkout, /POINTS_KEY/);
+  const notebook = quote([{ id: 'notebook', qty: 1 }], '');
+  assert.ok(totalsText(notebook, { pointsBalance: 12 }).some((line) => line.includes('12')));
+});

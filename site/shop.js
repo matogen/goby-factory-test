@@ -3,9 +3,12 @@
 export const CART_KEY = 'goby-shop-cart';
 export const RATINGS_KEY = 'goby-shop-ratings';
 export const ORDERS_KEY = 'goby-shop-orders';
+export const POINTS_KEY = 'goby-shop-points';
 export const DELIVERY_CENTS = 6000;
 export const FREE_DELIVERY_FROM_CENTS = 50000;
 export const PROMO_CODE = 'GOBY10';
+export const CENTS_PER_POINT_EARN = 1000;
+export const CENTS_PER_POINT_SPEND = 50;
 
 export const PRODUCTS = [
   { id: 'mug', name: 'Mug', description: 'A ceramic mug with the Goby mark.', priceCents: 14900, category: 'Drinkware' },
@@ -106,7 +109,17 @@ export function roundHalfUp(amount, numerator, denominator) {
   return Math.floor((product + Math.floor(denominator / 2)) / denominator);
 }
 
-export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '' } = {}) {
+export function maxSpendablePoints(goodsCents) {
+  const goods = Math.max(0, Math.trunc(Number(goodsCents) || 0));
+  return Math.floor(goods / (CENTS_PER_POINT_SPEND * 2));
+}
+
+export function pointsFromMoneyGoods(moneyGoodsCents) {
+  const money = Math.max(0, Math.trunc(Number(moneyGoodsCents) || 0));
+  return Math.floor(money / CENTS_PER_POINT_EARN);
+}
+
+export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '', spendPoints = 0, pointsBalance = Infinity } = {}) {
   const subtotal = Math.max(0, Math.trunc(Number(subtotalCents) || 0));
   const count = Math.max(0, Math.trunc(Number(itemCount) || 0));
   const code = String(promo ?? '').trim().toUpperCase();
@@ -124,8 +137,25 @@ export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '' } 
   const discountCents = volumeDiscountCents + promoDiscountCents;
   const goodsCents = subtotal - discountCents;
   const deliveryCents = goodsCents >= FREE_DELIVERY_FROM_CENTS ? 0 : (goodsCents > 0 ? DELIVERY_CENTS : 0);
-  const vatCents = roundHalfUp(goodsCents, 15, 115);
-  const totalCents = goodsCents + deliveryCents;
+  const cap = maxSpendablePoints(goodsCents);
+  const requested = Math.max(0, Math.trunc(Number(spendPoints) || 0));
+  const balance = Number.isFinite(pointsBalance) ? Math.max(0, Math.trunc(Number(pointsBalance) || 0)) : Infinity;
+  let pointsError = '';
+  let pointsSpent = 0;
+  if (requested > 0) {
+    if (Number.isFinite(balance) && requested > balance) {
+      pointsError = 'You do not have that many points';
+    } else if (requested > cap) {
+      pointsError = `You can spend at most ${cap} points on this order`;
+    } else {
+      pointsSpent = requested;
+    }
+  }
+  const pointsDiscountCents = pointsSpent * CENTS_PER_POINT_SPEND;
+  const moneyGoodsCents = goodsCents - pointsDiscountCents;
+  const vatCents = roundHalfUp(moneyGoodsCents, 15, 115);
+  const totalCents = moneyGoodsCents + deliveryCents;
+  const pointsEarned = pointsFromMoneyGoods(moneyGoodsCents);
   return {
     subtotalCents: subtotal,
     itemCount: count,
@@ -134,15 +164,20 @@ export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '' } 
     promoDiscountCents,
     discountCents,
     goodsCents,
+    moneyGoodsCents,
     deliveryCents,
     vatCents,
     totalCents,
     promoError,
     promoApplied,
+    pointsSpent,
+    pointsDiscountCents,
+    pointsEarned,
+    pointsError,
   };
 }
 
-export function totalsText(priced) {
+export function totalsText(priced, { pointsBalance } = {}) {
   const rows = [`Subtotal ${formatMoney(priced.subtotalCents)}`];
   if (priced.volumeDiscountCents > 0) {
     rows.push(`Volume discount ${priced.volumePercent}% ${formatMoney(priced.volumeDiscountCents)}`);
@@ -150,13 +185,22 @@ export function totalsText(priced) {
   if (priced.promoDiscountCents > 0) {
     rows.push(`Promo code ${formatMoney(priced.promoDiscountCents)}`);
   }
+  if (priced.pointsDiscountCents > 0) {
+    rows.push(`Points ${formatMoney(priced.pointsDiscountCents)}`);
+  }
   rows.push(`Delivery ${formatMoney(priced.deliveryCents)}`);
   rows.push(`Total ${formatMoney(priced.totalCents)}`);
+  if (priced.pointsEarned > 0) {
+    rows.push(`Points earned ${priced.pointsEarned}`);
+  }
+  if (Number.isFinite(pointsBalance)) {
+    rows.push(`Your points ${Math.max(0, Math.trunc(Number(pointsBalance) || 0))}`);
+  }
   rows.push(`Includes VAT ${formatMoney(priced.vatCents)}`);
   return rows;
 }
 
-export function quote(cart, promo = '') {
+export function quote(cart, promo = '', spendPoints = 0, pointsBalance = Infinity) {
   const lines = [];
   let subtotalCents = 0;
   let itemCount = 0;
@@ -169,7 +213,7 @@ export function quote(cart, promo = '') {
     itemCount += qty;
     lines.push({ id: product.id, name: product.name, qty, priceCents: product.priceCents, lineCents });
   }
-  return { lines, ...priceBreakdown({ subtotalCents, itemCount, promo }) };
+  return { lines, ...priceBreakdown({ subtotalCents, itemCount, promo, spendPoints, pointsBalance }) };
 }
 
 function digits(value) {
@@ -209,11 +253,12 @@ function nextNumber(orders) {
   return `ORD-${String(highest + 1).padStart(4, '0')}`;
 }
 
-export function placeOrder({ cart, orders, fields, now = new Date() }) {
+export function placeOrder({ cart, orders, fields, pointsBalance = 0, now = new Date() }) {
   const errors = fieldErrors(fields);
-  const priced = quote(cart, fields.promo);
-  if (!errors.ok || priced.promoError || priced.lines.length === 0) {
-    return { ok: false, errors, quote: priced, cart, orders: orders || [], order: null, confirmation: '' };
+  const balance = Math.max(0, Math.trunc(Number(pointsBalance) || 0));
+  const priced = quote(cart, fields.promo, fields.points, balance);
+  if (!errors.ok || priced.promoError || priced.pointsError || priced.lines.length === 0) {
+    return { ok: false, errors, quote: priced, cart, orders: orders || [], order: null, confirmation: '', pointsBalance: balance };
   }
   const order = {
     number: nextNumber(orders),
@@ -235,6 +280,10 @@ export function placeOrder({ cart, orders, fields, now = new Date() }) {
     deliveryCents: priced.deliveryCents,
     vatCents: priced.vatCents,
     totalCents: priced.totalCents,
+    pointsSpent: priced.pointsSpent,
+    pointsDiscountCents: priced.pointsDiscountCents,
+    pointsEarned: priced.pointsEarned,
+    pointsBalance: balance - priced.pointsSpent + priced.pointsEarned,
     status: 'New',
     statusChangedAt: dateTimeKey(now),
   };
@@ -246,6 +295,7 @@ export function placeOrder({ cart, orders, fields, now = new Date() }) {
     orders: [order, ...(orders || [])],
     order,
     confirmation: `We will email you at ${order.email}`,
+    pointsBalance: order.pointsBalance,
   };
 }
 
