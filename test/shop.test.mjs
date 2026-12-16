@@ -585,8 +585,11 @@ test('a voucher code takes its remaining value off the total including delivery,
 
 test('checkout has a voucher code and the shop lists the three vouchers', () => {
   const checkout = readFileSync(new URL('../site/checkout.html', import.meta.url), 'utf8');
+  const cart = readFileSync(new URL('../site/cart.html', import.meta.url), 'utf8');
   const shop = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
   assert.match(checkout, /id="voucher"/);
   assert.match(checkout, /VOUCHERS_KEY/);
+  assert.match(cart, /id="voucher"/);
+  assert.match(cart, /VOUCHERS_KEY/);
   assert.match(shop, /Vouchers/);
 });
