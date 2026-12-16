@@ -27,6 +27,7 @@ import {
   DEFAULT_STOCK,
   stockFor,
   stockStatus,
+  loadStock,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -617,6 +618,24 @@ test('every product starts with 12 in stock, kept under STOCK_KEY', () => {
     assert.equal(stockFor(undefined, product.id), 12);
   }
   assert.equal(stockFor({ mug: 4 }, 'mug'), 4);
+  const data = new Map();
+  const storage = {
+    getItem(key) {
+      return data.has(key) ? data.get(key) : null;
+    },
+    setItem(key, value) {
+      data.set(key, value);
+    },
+  };
+  const seeded = loadStock(storage);
+  assert.equal(seeded.mug, 12);
+  assert.ok(data.get(STOCK_KEY).includes('"mug":12'));
+  data.set('stocks', JSON.stringify({ mug: 0, 't-shirt': 3, hoodie: 1, cap: 4 }));
+  const fromAlias = loadStock(storage);
+  assert.equal(fromAlias.mug, 0);
+  assert.equal(fromAlias['t-shirt'], 3);
+  assert.equal(fromAlias.hoodie, 1);
+  assert.equal(fromAlias.cap, 4);
 });
 
 test('stock wording at 0, 1, 3 and 4', () => {
@@ -644,11 +663,11 @@ test('a sold-out product cannot be added to the basket', () => {
 test('shop and product pages show stock and a sold-out button', () => {
   const shop = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
   const page = readFileSync(new URL('../site/product.html', import.meta.url), 'utf8');
-  assert.match(shop, /STOCK_KEY/);
+  assert.match(shop, /loadStock/);
   assert.match(shop, /stockStatus/);
   assert.match(shop, /Sold out/);
   assert.match(page, /id="product-stock"/);
-  assert.match(page, /STOCK_KEY/);
+  assert.match(page, /loadStock/);
   assert.match(page, /stockStatus/);
   assert.match(page, /Sold out/);
 });
