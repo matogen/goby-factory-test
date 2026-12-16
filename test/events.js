@@ -172,6 +172,75 @@ export function reservationLine(event, state) {
   return `You have ${hold.seats} ${word} for ${event.name} on ${formatEventDate(event.date)}`;
 }
 
+export function seatsReserved(event, state) {
+  return taken(event, state);
+}
+
+export function eventRows(events, state) {
+  const current = loadReservations(state);
+  return events.map((event) => ({
+    id: event.id,
+    name: event.name,
+    reserved: seatsReserved(event, current),
+    total: Number(event.seats),
+    waiting: (current.waiting || []).filter((row) => row.eventId === event.id).length,
+  }));
+}
+
+export function guestsFor(event, state) {
+  return loadReservations(state).holds
+    .filter((hold) => hold.eventId === event.id)
+    .map((hold) => ({ name: hold.name, email: hold.email, seats: Number(hold.seats) }));
+}
+
+export function waitingFor(event, state) {
+  return loadReservations(state).waiting
+    .filter((row) => row.eventId === event.id)
+    .map((row) => ({ name: row.name, email: row.email }));
+}
+
+function csvCell(value) {
+  const text = String(value ?? '');
+  if (/[",\n]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
+  return text;
+}
+
+export function guestListCsv(event, state) {
+  const lines = ['name,email,seats'];
+  for (const guest of guestsFor(event, state)) {
+    lines.push([csvCell(guest.name), csvCell(guest.email), csvCell(guest.seats)].join(','));
+  }
+  return lines.join('\n');
+}
+
+export function moveFirstWaiterToGuests(state, event) {
+  const current = loadReservations(state);
+  if (seatsLeft(event, current) < 1) {
+    return { ok: false, state: current, error: 'No seats are free.' };
+  }
+  const index = current.waiting.findIndex((row) => row.eventId === event.id);
+  if (index < 0) {
+    return { ok: false, state: current, error: 'The waiting list is empty.' };
+  }
+  const person = current.waiting[index];
+  const waiting = current.waiting.filter((_, i) => i !== index);
+  return {
+    ok: true,
+    state: {
+      ...current,
+      waiting,
+      holds: [...current.holds, {
+        eventId: event.id,
+        name: person.name,
+        email: person.email,
+        seats: 1,
+        mine: false,
+      }],
+    },
+    error: '',
+  };
+}
+
 export function joinWaitingList(state, event, input) {
   const current = loadReservations(state);
   const errors = {
