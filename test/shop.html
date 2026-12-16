@@ -75,8 +75,11 @@
           swatch.style.background = colours[PRODUCTS.findIndex((item) => item.id === product.id) % colours.length];
           swatch.textContent = initials(product.name);
           swatch.setAttribute('aria-hidden', 'true');
+          const link = document.createElement('a');
+          link.href = `product.html?id=${encodeURIComponent(product.id)}`;
           const title = document.createElement('h2');
           title.textContent = product.name;
+          link.append(swatch, title);
           const description = document.createElement('p');
           description.textContent = product.description;
           const price = document.createElement('p');
@@ -89,7 +92,7 @@
             writeJson(localStorage, CART_KEY, addToCart(readJson(localStorage, CART_KEY, []), product.id));
             paintCount();
           });
-          card.append(swatch, title, description, price, button);
+          card.append(link, description, price, button);
           list.append(card);
         }
       }
