@@ -6,6 +6,12 @@ import {
   upcomingEvents,
   eventCities,
   formatEventDate,
+  seatsLeft,
+  reserveSeats,
+  giveUpSeats,
+  joinWaitingList,
+  reservationLine,
+  emptyReservations,
 } from '../site/events.js';
 
 const today = new Date(2026, 11, 16);
@@ -58,4 +64,52 @@ test('the main page links to Events and the events page links back', () => {
   assert.match(page, /This month/);
   assert.match(page, /id="events"/);
   assert.match(page, /upcomingEvents/);
+});
+
+test('reserving seats lowers seats left, and giving them up frees them', () => {
+  const event = buildEvents(today).find((item) => item.name === 'Morning welcome circle');
+  assert.equal(seatsLeft(event, emptyReservations()), event.seats);
+  const reserved = reserveSeats(emptyReservations(), event, {
+    name: 'Ada',
+    email: 'ada@example.com',
+    seats: 2,
+  });
+  assert.equal(reserved.ok, true);
+  assert.equal(seatsLeft(event, reserved.state), event.seats - 2);
+  assert.equal(reservationLine(event, reserved.state), `You have 2 seats for ${event.name} on ${formatEventDate(event.date)}`);
+  const freed = giveUpSeats(reserved.state, event.id);
+  assert.equal(seatsLeft(event, freed), event.seats);
+  assert.equal(reservationLine(event, freed), '');
+});
+
+test('name is required, email must be valid, and seats are 1 to 4', () => {
+  const event = buildEvents(today).find((item) => item.name === 'Morning welcome circle');
+  const missing = reserveSeats(emptyReservations(), event, { name: ' ', email: 'ada@example.com', seats: 1 });
+  assert.equal(missing.ok, false);
+  assert.match(missing.errors.name, /name/i);
+  const badEmail = reserveSeats(emptyReservations(), event, { name: 'Ada', email: 'not-an-email', seats: 1 });
+  assert.equal(badEmail.ok, false);
+  assert.match(badEmail.errors.email, /email/i);
+  const tooMany = reserveSeats(emptyReservations(), event, { name: 'Ada', email: 'ada@example.com', seats: 5 });
+  assert.equal(tooMany.ok, false);
+  assert.match(tooMany.errors.seats, /1/);
+  const none = reserveSeats(emptyReservations(), event, { name: 'Ada', email: 'ada@example.com', seats: 0 });
+  assert.equal(none.ok, false);
+});
+
+test('when no seats are left it is fully booked and a waiting list is offered', () => {
+  const event = { ...buildEvents(today)[1], seats: 2 };
+  const first = reserveSeats(emptyReservations(), event, { name: 'Ada', email: 'ada@example.com', seats: 2 });
+  assert.equal(seatsLeft(event, first.state), 0);
+  const page = readFileSync(new URL('../site/events.html', import.meta.url), 'utf8');
+  assert.match(page, /Reserve a seat/);
+  assert.match(page, /Fully booked/);
+  assert.match(page, /Join the waiting list/);
+  assert.match(page, /Give up my seats/);
+  assert.match(page, /id="reserve-name"/);
+  assert.match(page, /id="reserve-email"/);
+  assert.match(page, /id="reserve-seats"/);
+  const wait = joinWaitingList(first.state, event, { name: 'Bea', email: 'bea@example.com' });
+  assert.equal(wait.ok, true);
+  assert.ok(wait.state.waiting.some((row) => row.eventId === event.id && row.email === 'bea@example.com'));
 });

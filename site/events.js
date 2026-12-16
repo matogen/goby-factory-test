@@ -14,6 +14,10 @@ function shift(today, days) {
   return isoDate(date);
 }
 
+function slug(name) {
+  return String(name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 export function buildEvents(today = new Date()) {
   return [
     {
@@ -79,10 +83,119 @@ export function buildEvents(today = new Date()) {
       description: 'An early evening gathering as the light goes.',
       seats: 36,
     },
-  ];
+  ].map((event) => ({ ...event, id: slug(event.name) }));
 }
 
 export const EVENTS = buildEvents();
+export const RESERVATION_KEY = 'goby-event-reservations';
+
+export function emptyReservations() {
+  return { holds: [], waiting: [] };
+}
+
+export function loadReservations(raw) {
+  if (!raw || typeof raw !== 'object') return emptyReservations();
+  return {
+    holds: Array.isArray(raw.holds) ? raw.holds : [],
+    waiting: Array.isArray(raw.waiting) ? raw.waiting : [],
+  };
+}
+
+function taken(event, state) {
+  return (state?.holds ?? [])
+    .filter((hold) => hold.eventId === event.id)
+    .reduce((total, hold) => total + Number(hold.seats || 0), 0);
+}
+
+export function seatsLeft(event, state) {
+  return Math.max(0, Number(event.seats) - taken(event, state));
+}
+
+export function myHold(event, state) {
+  return (state?.holds ?? []).find((hold) => hold.eventId === event.id && hold.mine) ?? null;
+}
+
+export function nameError(name) {
+  return String(name ?? '').trim() ? '' : 'Please enter your name.';
+}
+
+export function emailError(email) {
+  const value = String(email ?? '').trim();
+  if (!value) return 'Please enter your email.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'Please enter an email address.';
+  return '';
+}
+
+export function seatsError(seats) {
+  const count = Number(seats);
+  if (!Number.isInteger(count) || count < 1 || count > 4) return 'Please choose 1 to 4 seats.';
+  return '';
+}
+
+export function reserveSeats(state, event, input) {
+  const current = loadReservations(state);
+  const errors = {
+    name: nameError(input?.name),
+    email: emailError(input?.email),
+    seats: seatsError(input?.seats),
+  };
+  if (errors.name || errors.email || errors.seats) return { ok: false, state: current, errors };
+  if (myHold(event, current)) {
+    return { ok: false, state: current, errors: { seats: 'You already have seats for this event.' } };
+  }
+  const count = Number(input.seats);
+  if (count > seatsLeft(event, current)) {
+    return { ok: false, state: current, errors: { seats: 'Not enough seats left.' } };
+  }
+  const hold = {
+    eventId: event.id,
+    name: String(input.name).trim(),
+    email: String(input.email).trim(),
+    seats: count,
+    mine: true,
+  };
+  return { ok: true, state: { ...current, holds: [...current.holds, hold] }, errors: {} };
+}
+
+export function giveUpSeats(state, eventId) {
+  const current = loadReservations(state);
+  return {
+    ...current,
+    holds: current.holds.filter((hold) => !(hold.eventId === eventId && hold.mine)),
+  };
+}
+
+export function reservationLine(event, state) {
+  const hold = myHold(event, state);
+  if (!hold) return '';
+  const word = hold.seats === 1 ? 'seat' : 'seats';
+  return `You have ${hold.seats} ${word} for ${event.name} on ${formatEventDate(event.date)}`;
+}
+
+export function joinWaitingList(state, event, input) {
+  const current = loadReservations(state);
+  const errors = {
+    name: nameError(input?.name),
+    email: emailError(input?.email),
+  };
+  if (errors.name || errors.email) return { ok: false, state: current, errors };
+  if (seatsLeft(event, current) > 0) {
+    return { ok: false, state: current, errors: { email: 'Seats are still available.' } };
+  }
+  return {
+    ok: true,
+    state: {
+      ...current,
+      waiting: [...current.waiting, {
+        eventId: event.id,
+        name: String(input.name).trim(),
+        email: String(input.email).trim(),
+      }],
+    },
+    errors: {},
+  };
+}
+
 
 export function formatEventDate(iso) {
   const [year, month, day] = iso.split('-').map(Number);
