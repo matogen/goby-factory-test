@@ -19,6 +19,9 @@ import {
   toCsv,
   initials,
   productById,
+  setRating,
+  ratingFor,
+  ratingSummary,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -364,4 +367,38 @@ test('catalogue, cart, checkout and confirmation show VAT in plain text a screen
   assert.match(checkout, /id="order-totals"/);
   assert.match(shop, /name="viewport"/);
   assert.match(cart, /aria-label/);
+});
+
+test('a visitor can rate a product from 1 to 5 stars and change that rating', () => {
+  let ratings = {};
+  ratings = setRating(ratings, 'mug', 4);
+  assert.deepEqual(ratingSummary(ratings, 'mug'), {
+    average: 4,
+    count: 1,
+    mine: 4,
+    text: '4.0 (1 rating)',
+  });
+  ratings = setRating(ratings, 'mug', 5);
+  assert.equal(ratingFor(ratings, 'mug'), 5);
+  assert.equal(ratingSummary(ratings, 'mug').text, '5.0 (1 rating)');
+  assert.equal(ratingSummary(ratings, 'mug').count, 1);
+});
+
+test('unknown products and invalid stars are ignored, and no ratings yet is shown', () => {
+  assert.equal(ratingSummary({}, 'mug').text, 'No ratings yet');
+  assert.equal(ratingSummary({}, 'mug').count, 0);
+  assert.equal(setRating({}, 'mug', 0).mug, undefined);
+  assert.equal(setRating({}, 'mug', 6).mug, undefined);
+  assert.equal(setRating({}, 'nope', 3).nope, undefined);
+});
+
+test('product page has 1 to 5 stars and shop cards show the rating summary', () => {
+  const product = readFileSync(new URL('../site/product.html', import.meta.url), 'utf8');
+  const shop = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  assert.match(product, /id="product-stars"/);
+  assert.match(product, /id="product-rating"/);
+  assert.match(product, /setRating/);
+  assert.match(product, /RATINGS_KEY/);
+  assert.match(shop, /ratingSummary/);
+  assert.match(shop, /className = 'rating'/);
 });
