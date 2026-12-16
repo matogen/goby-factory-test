@@ -13,4 +13,4 @@ export async function checkLogin(username, password, expected = ACCOUNT_HASH) {
   return (await accountHash(username.trim(), password)) === expected;
 }
 
-export const STAFF_NOTES = ['Stock count is every Friday.', 'Orders over R 2 000.00 need a second check.'];
+export const STAFF_NOTES = ['Stock count is every Friday.', 'Orders over R 2 000.00 need a second check.', 'Returns are accepted within 30 days.'];
