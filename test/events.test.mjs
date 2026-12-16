@@ -199,6 +199,12 @@ test('each event has its own address, the list links to it, and copy link copies
   assert.match(list, /event\.html\?id=/);
   assert.match(page, /id="copy-link"/);
   assert.match(page, /Copy link/);
+  assert.match(page, /Add to calendar/);
+  assert.match(page, /id="add-calendar"/);
+  assert.match(page, /id="countdown"/);
+  assert.match(page, /countdownText/);
+  assert.match(page, /calendarFile/);
+  assert.match(page, /setInterval/);
   assert.match(page, /Reserve a seat/);
   assert.match(page, /URLSearchParams/);
   assert.match(page, /eventAddress/);
