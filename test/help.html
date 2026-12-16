@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Help</title>
+    <link rel="stylesheet" href="shop.css" />
+  </head>
+  <body>
+    <header>
+      <a href="index.html">Home</a>
+      <a href="shop.html">Shop</a>
+      <a href="help.html">Help</a>
+    </header>
+    <main>
+      <h1>Help</h1>
+      <div id="help-topics"></div>
+    </main>
+    <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
+    <script type="module">
+      import { HELP_TOPICS, articlesByTopic } from './help.js';
+
+      const root = document.getElementById('help-topics');
+      for (const topic of HELP_TOPICS) {
+        const section = document.createElement('section');
+        section.setAttribute('aria-labelledby', `topic-${topic.replace(/\s+/g, '-').toLowerCase()}`);
+        const heading = document.createElement('h2');
+        heading.id = `topic-${topic.replace(/\s+/g, '-').toLowerCase()}`;
+        heading.textContent = topic;
+        const list = document.createElement('ul');
+        for (const article of articlesByTopic(topic)) {
+          const item = document.createElement('li');
+          const link = document.createElement('a');
+          link.href = `help-article.html?id=${encodeURIComponent(article.id)}`;
+          link.textContent = article.title;
+          item.append(link);
+          list.append(item);
+        }
+        section.append(heading, list);
+        root.append(section);
+      }
+    </script>
+  </body>
+</html>
