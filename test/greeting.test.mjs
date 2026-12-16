@@ -111,3 +111,12 @@ test('copy greeting button is a little bigger so a finger can tap it on a phone'
   assert.match(rule, /font-size:\s*1\.125rem/, 'button words should be a little larger');
   assert.match(rule, /padding:\s*0\.75rem 1\.25rem/, 'button should have a little more room around the words');
 });
+
+test('a light grey line sits between the greeting area and the footer', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const footer = style.match(/footer\s*\{([^}]*)\}/)[1];
+  const line = footer.match(/border-top:\s*1px solid (#[0-9a-fA-F]{6})/);
+  assert.ok(line, 'footer should have a thin top line separating it from the greeting area');
+  assert.ok(luminance(line[1]) > 0.55 && luminance(line[1]) < 0.85, `line ${line[1]} should be light grey`);
+});
