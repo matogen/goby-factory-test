@@ -28,6 +28,27 @@ export function messageError(message) {
   return '';
 }
 
+export function ratingError(rating) {
+  const n = Number(rating);
+  if (!Number.isInteger(n) || n < 1 || n > 5) return 'Please choose a rating from 1 to 5.';
+  return '';
+}
+
+export function starsLabel(rating) {
+  const n = Number(rating);
+  if (n === 1) return '1 star';
+  return `${n} stars`;
+}
+
+export function averageLine(entries) {
+  const rated = (Array.isArray(entries) ? entries : []).filter((entry) => ratingError(entry?.rating) === '');
+  if (rated.length === 0) return 'No ratings yet';
+  const sum = rated.reduce((total, entry) => total + entry.rating, 0);
+  const average = (sum / rated.length).toFixed(1);
+  const word = rated.length === 1 ? 'message' : 'messages';
+  return `Average ${average} from ${rated.length} ${word}`;
+}
+
 export function entryDate(writtenAt, date) {
   return dateLine(date || new Date(writtenAt));
 }
@@ -43,12 +64,14 @@ export function addEntry(entries, input) {
   const errors = {
     name: nameError(input?.name),
     message: messageError(input?.message),
+    rating: ratingError(input?.rating),
   };
-  if (errors.name || errors.message) return { ok: false, entries, errors };
+  if (errors.name || errors.message || errors.rating) return { ok: false, entries, errors };
   const entry = {
     id: input.id,
     name: input.name.trim(),
     message: input.message.trim(),
+    rating: Number(input.rating),
     writtenAt: input.writtenAt,
   };
   return { ok: true, entries: newestFirst([entry, ...entries]), errors };
@@ -59,11 +82,17 @@ export function removeEntry(entries, id) {
 }
 
 function readableEntry(entry) {
-  return entry
-    && typeof entry.id === 'string'
-    && typeof entry.name === 'string'
-    && typeof entry.message === 'string'
-    && typeof entry.writtenAt === 'string';
+  if (!entry
+    || typeof entry.id !== 'string'
+    || typeof entry.name !== 'string'
+    || typeof entry.message !== 'string'
+    || typeof entry.writtenAt !== 'string') return null;
+  if (entry.rating === undefined) return entry;
+  if (ratingError(entry.rating)) {
+    const { rating, ...rest } = entry;
+    return rest;
+  }
+  return { ...entry, rating: Number(entry.rating) };
 }
 
 export function loadEntries(storage) {
@@ -72,7 +101,7 @@ export function loadEntries(storage) {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return newestFirst(parsed.filter(readableEntry));
+    return newestFirst(parsed.map(readableEntry).filter(Boolean));
   } catch {
     return [];
   }
