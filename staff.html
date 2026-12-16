@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Staff</title>
+    <link rel="stylesheet" href="shop.css" />
+  </head>
+  <body>
+    <header><a href="index.html">Home</a></header>
+    <main>
+      <h1>Staff</h1>
+      <form id="sign-in" novalidate>
+        <label for="staff-username">Username</label>
+        <input id="staff-username" name="username" autocomplete="username" />
+        <label for="staff-password">Password</label>
+        <input id="staff-password" name="password" type="password" autocomplete="current-password" />
+        <p id="sign-in-error" role="alert" hidden>That username or password is not right.</p>
+        <button type="submit">Sign in</button>
+      </form>
+      <section id="staff-area" hidden>
+        <h2>Staff notes</h2>
+        <ul id="staff-notes"></ul>
+        <button type="button" id="sign-out">Sign out</button>
+      </section>
+    </main>
+    <script type="module">
+      import { STAFF_KEY, STAFF_NOTES, checkLogin } from './staff.js';
+      const form = document.getElementById('sign-in');
+      const area = document.getElementById('staff-area');
+      const error = document.getElementById('sign-in-error');
+      function show() {
+        const signedIn = sessionStorage.getItem(STAFF_KEY) === 'yes';
+        form.hidden = signedIn;
+        area.hidden = !signedIn;
+        document.getElementById('staff-notes').innerHTML = signedIn ? STAFF_NOTES.map((n) => `<li>${n}</li>`).join('') : '';
+      }
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const ok = await checkLogin(form.username.value, form.password.value);
+        error.hidden = ok;
+        if (ok) sessionStorage.setItem(STAFF_KEY, 'yes');
+        show();
+      });
+      document.getElementById('sign-out').addEventListener('click', () => { sessionStorage.removeItem(STAFF_KEY); show(); });
+      show();
+    </script>
+  </body>
+</html>
