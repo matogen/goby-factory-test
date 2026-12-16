@@ -30,3 +30,6 @@ th, td { text-align: left; padding: 0.6rem 0.4rem; border-bottom: 1px solid #2a2
 .stat strong { display: block; color: #f5f7fa; font-size: 1.25rem; }
 footer { margin-top: auto; padding: 1rem; border-top: 1px solid #c5cad3; font-size: 0.85rem; }
 footer a { color: #c5cad3; }
+.rating { color: #f0d59a; margin: 0; }
+.stars { display: flex; gap: 0.25rem; }
+.star { min-width: 44px; min-height: 44px; padding: 0; background: transparent; color: #f0d59a; font-size: 1.5rem; }
