@@ -18,7 +18,7 @@
       </a>
     </header>
     <main>
-      <h1>Shop</h1>
+      <h1>Matogen shop</h1>
       <div class="controls">
         <div>
           <label for="search">Search by name</label>
@@ -84,7 +84,7 @@
           price.textContent = formatMoney(product.priceCents);
           const button = document.createElement('button');
           button.type = 'button';
-          button.textContent = 'Add to cart';
+          button.textContent = 'Add to basket';
           button.addEventListener('click', () => {
             writeJson(localStorage, CART_KEY, addToCart(readJson(localStorage, CART_KEY, []), product.id));
             paintCount();
