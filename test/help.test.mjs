@@ -8,6 +8,7 @@ import {
   articlesByTopic,
   filterArticles,
   emptySearchMessage,
+  highlightSegments,
   recordVote,
   ownerRows,
 } from '../site/help.js';
@@ -57,6 +58,23 @@ test('no match message uses the word they typed', () => {
   assert.equal(filterArticles(HELP_ARTICLES, 'zzzz-not-a-real-article').length, 0);
 });
 
+
+test('matching words are highlighted in the title and the text', () => {
+  const parts = highlightSegments('How to place an order', 'ORDER');
+  assert.ok(parts.some((part) => part.match && part.text.toLowerCase() === 'order'));
+  assert.equal(parts.filter((part) => part.match).map((part) => part.text).join('').toLowerCase(), 'order');
+  const none = highlightSegments('Hello', '');
+  assert.deepEqual(none, [{ text: 'Hello', match: false }]);
+});
+
+test('help page has a search box and a no-match message', () => {
+  const helpPage = readFileSync(new URL('../site/help.html', import.meta.url), 'utf8');
+  assert.match(helpPage, /<input[^>]*id="help-search"/);
+  assert.match(helpPage, /type="search"/);
+  assert.match(helpPage, /emptySearchMessage/);
+  assert.match(helpPage, /highlightSegments/);
+  assert.match(helpPage, /filterArticles/);
+});
 test('yes and no counts sort by most No first', () => {
   let votes = {};
   votes = recordVote(votes, 'a', 'yes');
