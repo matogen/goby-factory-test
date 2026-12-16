@@ -25,7 +25,7 @@
         <p>Address: <a id="event-address" href=""></a></p>
         <button type="button" id="add-calendar">Add to calendar</button>
         <button type="button" id="copy-link">Copy link</button>
-        <p id="copy-note" hidden>Link copied.</p>
+        <p id="copy-note" hidden>Link copied</p>
         <button type="button" id="give-up" hidden>Give up my seats</button>
         <form id="reserve-form">
           <h2>Reserve a seat</h2>
@@ -139,8 +139,10 @@
         link.textContent = address;
         document.getElementById('countdown').textContent = countdownText(event, new Date());
       }
+      let copyTimer = 0;
       async function copyAddress() {
         const address = document.getElementById('event-address').textContent;
+        const note = document.getElementById('copy-note');
         try {
           await navigator.clipboard.writeText(address);
         } catch {
@@ -151,7 +153,10 @@
           document.execCommand('copy');
           field.remove();
         }
-        document.getElementById('copy-note').hidden = false;
+        note.hidden = false;
+        note.textContent = 'Link copied';
+        clearTimeout(copyTimer);
+        copyTimer = setTimeout(() => { note.hidden = true; }, 2000);
       }
       document.getElementById('copy-link').addEventListener('click', copyAddress);
       document.getElementById('add-calendar').addEventListener('click', () => {

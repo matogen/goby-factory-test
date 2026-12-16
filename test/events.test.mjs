@@ -199,6 +199,9 @@ test('each event has its own address, the list links to it, and copy link copies
   assert.match(list, /event\.html\?id=/);
   assert.match(page, /id="copy-link"/);
   assert.match(page, /Copy link/);
+  assert.match(page, />Link copied</);
+  assert.doesNotMatch(page, /Link copied\./);
+  assert.match(page, /setTimeout\(\(\) => \{ note\.hidden = true; \}, 2000\)/);
   assert.match(page, /Add to calendar/);
   assert.match(page, /id="add-calendar"/);
   assert.match(page, /id="countdown"/);
