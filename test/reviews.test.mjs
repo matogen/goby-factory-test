@@ -160,7 +160,7 @@ test('reviews for a product are listed newest first with name, stars, date and t
   assert.equal(reviewDate(sorted[0].writtenAt, new Date(2026, 11, 1)), 'Tuesday, 1 December 2026');
 });
 
-test('reviews can be sorted by highest rating, showing at most 5 until Show more', () => {
+test('reviews can be sorted by highest or lowest rating, showing at most 3 until Show more', () => {
   const list = Array.from({ length: 7 }, (_, i) => sample(
     `r${i}`,
     'mug',
@@ -169,13 +169,19 @@ test('reviews can be sorted by highest rating, showing at most 5 until Show more
   ));
   const highest = sortReviews(reviewsForProduct(list, 'mug'), 'highest');
   assert.equal(highest[0].stars >= highest[1].stars, true);
-  assert.equal(PAGE_SIZE, 5);
+  const lowest = sortReviews(reviewsForProduct(list, 'mug'), 'lowest');
+  assert.equal(lowest[0].stars <= lowest[1].stars, true);
+  assert.equal(lowest[0].stars, Math.min(...lowest.map((r) => r.stars)));
+  assert.equal(PAGE_SIZE, 3);
   const first = visibleReviews(highest, PAGE_SIZE);
-  assert.equal(first.length, 5);
+  assert.equal(first.length, 3);
   assert.equal(moreReviewsRemain(highest, PAGE_SIZE), true);
   const next = visibleReviews(highest, PAGE_SIZE * 2);
-  assert.equal(next.length, 7);
-  assert.equal(moreReviewsRemain(highest, PAGE_SIZE * 2), false);
+  assert.equal(next.length, 6);
+  assert.equal(moreReviewsRemain(highest, PAGE_SIZE * 2), true);
+  const last = visibleReviews(highest, PAGE_SIZE * 3);
+  assert.equal(last.length, 7);
+  assert.equal(moreReviewsRemain(highest, PAGE_SIZE * 3), false);
 });
 
 test('hidden reviews are not listed on the product page', () => {
@@ -195,6 +201,7 @@ test('the product page lists reviews under the form with sort and Show more', ()
   assert.match(page, /id="review-sort"/);
   assert.match(page, />Newest</);
   assert.match(page, />Highest rating</);
+  assert.match(page, />Lowest rating</);
   assert.match(page, /id="review-more"/);
   assert.match(page, /Show more/);
 });
