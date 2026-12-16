@@ -171,6 +171,26 @@ export function bookingsForFilter(bookings, day = 'all') {
   return bookingsInTimeOrder(shown);
 }
 
+export function rescheduleBooking(state, id, date, time) {
+  if (!id || state.mine !== id) {
+    return { ok: false, state, message: 'You do not have a booking to move.' };
+  }
+  const current = state.bookings.find((booking) => booking.id === id);
+  if (!current) {
+    return { ok: false, state, message: 'You do not have a booking to move.' };
+  }
+  if (current.date === date && current.time === time) {
+    return { ok: true, state };
+  }
+  if (isBooked(state, date, time)) {
+    return { ok: false, state, message: 'That time is already booked.' };
+  }
+  const bookings = state.bookings.map((booking) => (
+    booking.id === id ? { ...booking, date, time } : booking
+  ));
+  return { ok: true, state: { bookings, mine: id } };
+}
+
 export function bookingsInTimeOrder(bookings) {
   return [...bookings].sort((left, right) => `${left.date} ${left.time}`.localeCompare(`${right.date} ${right.time}`));
 }
