@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cart</title>
+    <link rel="stylesheet" href="shop.css" />
+    <style>.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }</style>
+  </head>
+  <body>
+    <header>
+      <a href="index.html">Home</a>
+      <a href="shop.html">Shop</a>
+      <a class="cart-link" href="cart.html" id="cart-link">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.2 6l.4 2h12.7l-1.5 7H8.1L6.2 6zM5.2 4H2V2h4l1.2 6H20l2-8H5.2z"/></svg>
+        <span id="cart-count">0</span>
+        <span class="visually-hidden">items in cart</span>
+      </a>
+    </header>
+    <main>
+      <h1>Cart</h1>
+      <p id="empty">Your cart is empty. <a href="shop.html">Back to the shop</a></p>
+      <div id="lines"></div>
+      <div id="totals" hidden></div>
+      <p id="checkout-wrap" hidden><a class="button" href="checkout.html">Checkout</a></p>
+    </main>
+    <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
+    <script type="module">
+      import { formatMoney, quote, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY } from './shop.js';
+      const empty = document.getElementById('empty');
+      const lines = document.getElementById('lines');
+      const totals = document.getElementById('totals');
+      const checkout = document.getElementById('checkout-wrap');
+      const count = document.getElementById('cart-count');
+      const cartLink = document.getElementById('cart-link');
+      function cart() { return readJson(localStorage, CART_KEY, []); }
+      function save(next) { writeJson(localStorage, CART_KEY, next); paint(); }
+      function paint() {
+        const current = cart();
+        const priced = quote(current, '');
+        const n = cartCount(current);
+        count.textContent = String(n);
+        cartLink.setAttribute('aria-label', `Cart, ${n} items`);
+        lines.replaceChildren();
+        const hasItems = priced.lines.length > 0;
+        empty.hidden = hasItems;
+        totals.hidden = !hasItems;
+        checkout.hidden = !hasItems;
+        for (const line of priced.lines) {
+          const row = document.createElement('div');
+          row.className = 'line';
+          const name = document.createElement('strong');
+          name.textContent = line.name;
+          const qty = document.createElement('div');
+          qty.className = 'qty';
+          const minus = document.createElement('button');
+          minus.type = 'button';
+          minus.textContent = '−';
+          minus.setAttribute('aria-label', `Decrease ${line.name}`);
+          minus.disabled = line.qty <= 1;
+          minus.addEventListener('click', () => save(changeQty(cart(), line.id, line.qty - 1)));
+          const amount = document.createElement('span');
+          amount.textContent = String(line.qty);
+          amount.setAttribute('aria-label', `Quantity ${line.qty}`);
+          const plus = document.createElement('button');
+          plus.type = 'button';
+          plus.textContent = '+';
+          plus.setAttribute('aria-label', `Increase ${line.name}`);
+          plus.addEventListener('click', () => save(changeQty(cart(), line.id, line.qty + 1)));
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.textContent = 'Remove';
+          remove.addEventListener('click', () => save(removeLine(cart(), line.id)));
+          qty.append(minus, amount, plus, remove);
+          const lineTotal = document.createElement('p');
+          lineTotal.textContent = formatMoney(line.lineCents);
+          row.append(name, qty, lineTotal);
+          lines.append(row);
+        }
+        totals.replaceChildren();
+        for (const [label, cents] of [['Subtotal', priced.subtotalCents], ['Delivery', priced.deliveryCents], ['Total', priced.totalCents]]) {
+          const p = document.createElement('p');
+          p.textContent = `${label} ${formatMoney(cents)}`;
+          totals.append(p);
+        }
+      }
+      paint();
+    </script>
+  </body>
+</html>
