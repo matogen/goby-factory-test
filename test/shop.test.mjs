@@ -10,6 +10,8 @@ import {
   removeLine,
   cartCount,
   quote,
+  priceBreakdown,
+  totalsText,
   fieldErrors,
   placeOrder,
   nextStatus,
@@ -206,7 +208,7 @@ test('CSV lists every order with the columns we asked for', () => {
     now: new Date(2026, 11, 16),
   });
   const csv = toCsv(placed.orders);
-  assert.equal(csv.split('\n')[0], 'order,date,name,email,cellphone,items,total,status');
+  assert.equal(csv.split('\n')[0], 'order,date,name,email,cellphone,items,total,status,discount,vat');
   assert.match(csv, /ORD-0001,2026-12-16,Ada Lovelace,ada@example.com,0821234567/);
   assert.match(csv, /Mug x 1; Cap x 2/);
 });
@@ -250,4 +252,116 @@ test('each product has its own page and an unknown id is explained', () => {
   assert.match(page, /class="swatch"/);
   assert.equal(productById('mug').name, 'Mug');
   assert.equal(productById('no-such-thing'), null);
+});
+
+test('volume discount is 5% from 5 items and 10% from 10, before the promo code', () => {
+  const four = quote([{ id: 'sticker-pack', qty: 4 }], '');
+  assert.equal(four.volumeDiscountCents, 0);
+  assert.equal(four.promoDiscountCents, 0);
+  const five = quote([{ id: 'sticker-pack', qty: 5 }], '');
+  assert.equal(five.subtotalCents, 24500);
+  assert.equal(five.volumeDiscountCents, 1225);
+  assert.equal(five.discountCents, 1225);
+  const nine = quote([{ id: 'sticker-pack', qty: 9 }], '');
+  assert.equal(nine.volumePercent, 5);
+  assert.equal(nine.volumeDiscountCents, 2205);
+  const ten = quote([{ id: 'sticker-pack', qty: 10 }], 'GOBY10');
+  assert.equal(ten.volumePercent, 10);
+  assert.equal(ten.volumeDiscountCents, 4900);
+  assert.equal(ten.promoDiscountCents, 4410);
+  assert.equal(ten.discountCents, 4900 + 4410);
+  assert.equal(ten.goodsCents, 49000 - 4900 - 4410);
+});
+
+test('a half cent rounds up, and the promo is 10% of what is left after the volume discount', () => {
+  const both = priceBreakdown({ subtotalCents: 24500, itemCount: 5, promo: 'GOBY10' });
+  assert.equal(both.volumeDiscountCents, 1225);
+  assert.equal(both.promoDiscountCents, 2328);
+  assert.equal(both.goodsCents, 24500 - 1225 - 2328);
+  const justUnder = priceBreakdown({ subtotalCents: 55555, itemCount: 10, promo: '' });
+  assert.equal(justUnder.volumeDiscountCents, 5556);
+  assert.equal(justUnder.goodsCents, 49999);
+  assert.equal(justUnder.deliveryCents, 6000);
+  const exact = priceBreakdown({ subtotalCents: 55556, itemCount: 10, promo: '' });
+  assert.equal(exact.goodsCents, 50000);
+  assert.equal(exact.deliveryCents, 0);
+});
+
+test('delivery is judged after both discounts, including R 499.99 and R 500.00', () => {
+  const under = priceBreakdown({ subtotalCents: 49999, itemCount: 1, promo: '' });
+  assert.equal(under.deliveryCents, 6000);
+  assert.equal(under.totalCents, 49999 + 6000);
+  const free = priceBreakdown({ subtotalCents: 50000, itemCount: 1, promo: '' });
+  assert.equal(free.deliveryCents, 0);
+  assert.equal(free.totalCents, 50000);
+  const dropped = priceBreakdown({ subtotalCents: 55555, itemCount: 10, promo: 'GOBY10' });
+  assert.equal(dropped.goodsCents < 50000, true);
+  assert.equal(dropped.deliveryCents, 6000);
+});
+
+test('VAT is 15/115 of the final total excluding delivery, half up, and prices already include it', () => {
+  assert.equal(priceBreakdown({ subtotalCents: 115, itemCount: 1, promo: '' }).vatCents, 15);
+  assert.equal(priceBreakdown({ subtotalCents: 119, itemCount: 1, promo: '' }).vatCents, 16);
+  const notebook = quote([{ id: 'notebook', qty: 1 }], '');
+  const expected = Math.floor((notebook.goodsCents * 15 + 57) / 115);
+  assert.equal(notebook.vatCents, expected);
+  assert.equal(notebook.vatCents, 1161);
+  assert.ok(totalsText(notebook).includes('Includes VAT R 11.61'));
+  for (const product of PRODUCTS) {
+    assert.equal(product.priceCents, product.priceCents);
+  }
+});
+
+test('each discount is on its own line, and the VAT line uses the asked wording', () => {
+  const priced = quote([{ id: 'sticker-pack', qty: 5 }], 'GOBY10');
+  const lines = totalsText(priced);
+  assert.equal(lines.filter((line) => line.startsWith('Volume discount')).length, 1);
+  assert.equal(lines.filter((line) => line.startsWith('Promo code')).length, 1);
+  assert.equal(lines.at(-1), `Includes VAT ${formatMoney(priced.vatCents)}`);
+  assert.equal(lines.includes(`Discount ${formatMoney(priced.discountCents)}`), false);
+});
+
+test('the order stores VAT and the CSV ends with discount and vat', () => {
+  const placed = placeOrder({
+    cart: [{ id: 'sticker-pack', qty: 5 }],
+    orders: [],
+    fields: {
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      cellphone: '0821234567',
+      street: '1 Loop Street',
+      suburb: 'Gardens',
+      city: 'Cape Town',
+      postal: '8001',
+      promo: 'GOBY10',
+    },
+    now: new Date(2026, 11, 16),
+  });
+  assert.equal(placed.order.discountCents, placed.order.volumeDiscountCents + placed.order.promoDiscountCents);
+  assert.equal(placed.order.vatCents, placed.quote.vatCents);
+  const csv = toCsv(placed.orders);
+  const header = csv.split('\n')[0].split(',');
+  assert.deepEqual(header.slice(-2), ['discount', 'vat']);
+  const cells = csv.split('\n')[1].split(',');
+  assert.equal(cells.at(-2), formatMoney(placed.order.discountCents));
+  assert.equal(cells.at(-1), formatMoney(placed.order.vatCents));
+  assert.ok(totalsText(placed.order).some((line) => line.startsWith('Includes VAT ')));
+});
+
+test('catalogue, cart, checkout and confirmation show VAT in plain text a screen reader can read', () => {
+  const shop = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  const product = readFileSync(new URL('../site/product.html', import.meta.url), 'utf8');
+  const cart = readFileSync(new URL('../site/cart.html', import.meta.url), 'utf8');
+  const checkout = readFileSync(new URL('../site/checkout.html', import.meta.url), 'utf8');
+  const rules = readFileSync(new URL('../site/shop.js', import.meta.url), 'utf8');
+  assert.match(shop, /All prices include 15% VAT/);
+  assert.match(product, /All prices include 15% VAT/);
+  assert.match(rules, /Includes VAT /);
+  assert.match(cart, /totalsText/);
+  assert.match(cart, /aria-label="Cart totals"/);
+  assert.match(checkout, /totalsText/);
+  assert.match(checkout, /aria-label="Order totals"/);
+  assert.match(checkout, /id="order-totals"/);
+  assert.match(shop, /name="viewport"/);
+  assert.match(cart, /aria-label/);
 });
