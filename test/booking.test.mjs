@@ -12,6 +12,8 @@ import {
   cancelBooking,
   confirmationLine,
   alreadyBookedLine,
+  bannerLine,
+  myBooking,
   bookingsCsv,
   loadState,
   saveState,
@@ -126,10 +128,10 @@ test('keeps bookings in browser storage', () => {
 test('the main page links to Book a call under the greeting, and the booking page has the form and owner download', () => {
   const home = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
   const greeting = home.indexOf('id="greeting"');
-  const link = home.indexOf('href="book.html"');
+  const link = home.indexOf('>Book a call</');
   const copy = home.indexOf('id="copy-greeting"');
   assert.ok(greeting !== -1 && link > greeting && link < copy, 'Book a call should sit under the greeting');
-  assert.match(home, />Book a call</);
+  assert.match(home, /href="book.html">Book a call</);
 
   const page = readFileSync(new URL('../site/book.html', import.meta.url), 'utf8');
   assert.match(page, /Book a call/);
@@ -139,4 +141,26 @@ test('the main page links to Book a call under the greeting, and the booking pag
   assert.match(page, /Download CSV/);
   assert.match(page, /owner/);
   assert.match(page, /viewport/);
+});
+
+test('banner names the visitor\'s booked call', () => {
+  const booking = { id: 'one', date: '2026-12-17', time: '10:30', name: 'Ada', email: 'ada@example.com', topic: '' };
+  assert.equal(bannerLine(booking), 'Your call is booked for Thursday 17 December at 10:30');
+  assert.equal(bannerLine(null), '');
+  const state = { bookings: [booking], mine: 'one' };
+  assert.equal(myBooking(state)?.id, 'one');
+  assert.equal(myBooking({ bookings: [booking], mine: null }), null);
+  assert.equal(myBooking({ bookings: [], mine: 'missing' }), null);
+});
+
+test('the main page shows a booking banner at the top only when the visitor holds a booking', () => {
+  const home = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const banner = home.indexOf('id="booking-banner"');
+  const main = home.indexOf('<main>');
+  assert.ok(banner !== -1 && banner < main, 'banner should sit at the top of the page');
+  assert.match(home, />Change or cancel</);
+  assert.match(home, /id="booking-banner"[^>]*hidden/);
+  assert.match(home, /href="book.html">Change or cancel</);
+  assert.match(home, /bannerLine/);
+  assert.match(home, /myBooking/);
 });

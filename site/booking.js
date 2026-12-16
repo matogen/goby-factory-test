@@ -74,6 +74,16 @@ export function alreadyBookedLine(booking) {
   return `You already have a booking for ${whenLine(booking.date, booking.time)}.`;
 }
 
+export function myBooking(state) {
+  if (!state?.mine) return null;
+  return state.bookings.find((booking) => booking.id === state.mine) ?? null;
+}
+
+export function bannerLine(booking) {
+  if (!booking?.date || !booking?.time) return '';
+  return `Your call is booked for ${whenLine(booking.date, booking.time)}`;
+}
+
 export function nameError(name) {
   return String(name ?? '').trim() ? '' : 'Please enter your name.';
 }

@@ -23,9 +23,15 @@
       #guestbook-entries button { font-size: 0.875rem; padding: 0.4rem 0.75rem; min-height: 44px; }
 
       footer a { color: #c5cad3; }
+      #booking-banner { margin: 0; padding: 0.75rem 2rem; background: #1c2430; color: #f5f7fa; }
+      #booking-banner a { margin-left: 0.75rem; }
     </style>
   </head>
   <body>
+    <p id="booking-banner" hidden>
+      <span id="booking-banner-text"></span>
+      <a href="book.html">Change or cancel</a>
+    </p>
     <main>
       <h1 id="greeting">Welcome!</h1>
       <p><a href="book.html">Book a call</a></p>
@@ -55,6 +61,7 @@
     <script type="module">
       import { greeting, todayLine, yearEndLine, lastUpdatedLine, copyButtonLabel, COPY_RESET_MS } from './greeting.js';
       import { charactersLeft, nameError, messageError, addEntry, removeEntry, loadEntries, saveEntries, entryDate, EMPTY_ENTRIES } from './guestbook.js';
+      import { loadState, myBooking, bannerLine } from './booking.js';
       const params = new URLSearchParams(location.search);
       const greetingEl = document.getElementById('greeting');
       greetingEl.textContent = greeting(params.get('name'));
@@ -156,6 +163,18 @@
       } catch {
         paintEntries([]);
       }
+
+      const bookingBanner = document.getElementById('booking-banner');
+      const bookingBannerText = document.getElementById('booking-banner-text');
+      let held = null;
+      try {
+        held = myBooking(loadState(localStorage));
+      } catch {
+        held = null;
+      }
+      const bookedLine = bannerLine(held);
+      bookingBannerText.textContent = bookedLine;
+      bookingBanner.hidden = !bookedLine;
     </script>
   </body>
 </html>
