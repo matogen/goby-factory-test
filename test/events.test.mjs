@@ -97,6 +97,19 @@ test('name is required, email must be valid, and seats are 1 to 4', () => {
   assert.equal(none.ok, false);
 });
 
+test('one upcoming event can be filled by reserving at most 4 seats', () => {
+  const upcoming = upcomingEvents(buildEvents(today), today, { city: 'All', thisMonth: false });
+  const smallest = upcoming.reduce((best, event) => (event.seats < best.seats ? event : best));
+  assert.ok(smallest.seats >= 1 && smallest.seats <= 4, `${smallest.name} starts with ${smallest.seats} seats`);
+  const filled = reserveSeats(emptyReservations(), smallest, {
+    name: 'Ada',
+    email: 'ada@example.com',
+    seats: smallest.seats,
+  });
+  assert.equal(filled.ok, true);
+  assert.equal(seatsLeft(smallest, filled.state), 0);
+});
+
 test('when no seats are left it is fully booked and a waiting list is offered', () => {
   const event = { ...buildEvents(today)[1], seats: 2 };
   const first = reserveSeats(emptyReservations(), event, { name: 'Ada', email: 'ada@example.com', seats: 2 });
