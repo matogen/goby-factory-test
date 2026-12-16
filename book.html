@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Book a call</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: flex; flex-direction: column; color: #c5cad3; background: #12141a; }
+      main { padding: 1rem; }
+      h1, h2 { color: #8fbfa8; }
+      a { color: #8fbfa8; }
+      a:focus, button:focus, input:focus, textarea:focus { outline: 2px solid #8fbfa8; outline-offset: 2px; }
+      button { color: #12141a; background: #f5f7fa; font-size: 1rem; padding: 0.75rem 1.25rem; min-height: 44px; }
+      button:disabled { color: #c5cad3; background: #2a2e38; }
+      label { display: block; margin-top: 1rem; }
+      input, textarea { width: 100%; max-width: 32rem; box-sizing: border-box; font: inherit; color: #12141a; background: #f5f7fa; padding: 0.5rem; }
+      .error { color: #e7b3a8; min-height: 1.25rem; margin: 0.25rem 0 0; }
+      .hint { margin: 0.25rem 0 0; }
+      .day { margin-top: 1.5rem; }
+      .slots { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+      .slots button { min-width: 5.5rem; }
+      table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+      th, td { text-align: left; border-bottom: 1px solid #2a2e38; padding: 0.5rem; vertical-align: top; }
+      footer { font-size: 0.85rem; margin-top: auto; padding: 1rem; border-top: 1px solid #c5cad3; }
+      footer a { color: #c5cad3; }
+      @media (min-width: 640px) {
+        main, footer { padding-left: 2rem; padding-right: 2rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="index.html">Back to the main page</a></p>
+      <h1>Book a call</h1>
+      <p id="booking-intro">Choose a free time for a 30-minute call.</p>
+
+      <section id="visitor-view">
+        <p id="already" role="alert" hidden></p>
+        <section id="confirmation" hidden aria-labelledby="confirmation-text">
+          <h2 id="confirmation-text" tabindex="-1"></h2>
+          <p><button type="button" id="cancel-booking">Cancel this booking</button></p>
+        </section>
+        <div id="days"></div>
+        <form id="booking-form" hidden novalidate>
+          <h2 id="form-heading" tabindex="-1">Your details</h2>
+          <p id="chosen-slot"></p>
+          <label for="book-name">Your name</label>
+          <input id="book-name" name="name" type="text" autocomplete="name" aria-required="true" aria-describedby="book-name-error" />
+          <p id="book-name-error" class="error" role="alert"></p>
+          <label for="book-email">Email</label>
+          <input id="book-email" name="email" type="email" autocomplete="email" aria-required="true" aria-describedby="book-email-error" />
+          <p id="book-email-error" class="error" role="alert"></p>
+          <label for="book-topic">What would you like to talk about?</label>
+          <textarea id="book-topic" name="topic" rows="4" maxlength="300" aria-describedby="book-topic-left book-topic-error"></textarea>
+          <p id="book-topic-left" class="hint" aria-live="polite">300 characters left</p>
+          <p id="book-topic-error" class="error" role="alert"></p>
+          <p><button type="submit">Book this time</button></p>
+        </form>
+      </section>
+
+      <section id="owner-view" hidden aria-labelledby="owner-heading">
+        <h2 id="owner-heading">Bookings</h2>
+        <p><button type="button" id="download-csv">Download CSV</button></p>
+        <p id="owner-empty">No bookings yet.</p>
+        <table id="owner-table" hidden>
+          <caption>All bookings, earliest first</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Time</th>
+              <th scope="col">Name</th>
+              <th scope="col">Email</th>
+              <th scope="col">Topic</th>
+            </tr>
+          </thead>
+          <tbody id="owner-rows"></tbody>
+        </table>
+      </section>
+    </main>
+    <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
+    <script type="module">
+      import {
+        TOPIC_LIMIT,
+        nextWorkingDays,
+        slotsForDay,
+        dateKey,
+        dayHeading,
+        confirmationLine,
+        alreadyBookedLine,
+        bookSlot,
+        cancelBooking,
+        bookingsCsv,
+        bookingsInTimeOrder,
+        loadState,
+        saveState,
+        isBooked,
+      } from './booking.js';
+
+      const params = new URLSearchParams(location.search);
+      const ownerMode = params.get('owner') === '1';
+      const visitorView = document.getElementById('visitor-view');
+      const ownerView = document.getElementById('owner-view');
+      const daysEl = document.getElementById('days');
+      const form = document.getElementById('booking-form');
+      const chosen = document.getElementById('chosen-slot');
+      const already = document.getElementById('already');
+      const confirmation = document.getElementById('confirmation');
+      const confirmationText = document.getElementById('confirmation-text');
+      const nameInput = document.getElementById('book-name');
+      const emailInput = document.getElementById('book-email');
+      const topicInput = document.getElementById('book-topic');
+      const nameErrorEl = document.getElementById('book-name-error');
+      const emailErrorEl = document.getElementById('book-email-error');
+      const topicErrorEl = document.getElementById('book-topic-error');
+      const topicLeft = document.getElementById('book-topic-left');
+      let chosenSlot = null;
+
+      function state() {
+        return loadState(localStorage);
+      }
+
+      function showError(input, errorEl, message) {
+        errorEl.textContent = message;
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+      }
+
+      function myBooking(current) {
+        return current.bookings.find((booking) => booking.id === current.mine) ?? null;
+      }
+
+      function paintConfirmation(current) {
+        const mine = myBooking(current);
+        confirmation.hidden = !mine;
+        if (!mine) return;
+        confirmationText.textContent = confirmationLine(mine.date, mine.time);
+      }
+
+      function paintDays(now = new Date()) {
+        const current = state();
+        daysEl.replaceChildren();
+        for (const day of nextWorkingDays(now)) {
+          const section = document.createElement('section');
+          section.className = 'day';
+          const heading = document.createElement('h2');
+          heading.textContent = dayHeading(day);
+          const slots = document.createElement('div');
+          slots.className = 'slots';
+          const key = dateKey(day);
+          for (const time of slotsForDay(day, now)) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            const taken = isBooked(current, key, time);
+            if (taken) {
+              button.textContent = 'Booked';
+              button.disabled = true;
+              button.setAttribute('aria-label', `${dayHeading(day)} at ${time}, Booked`);
+            } else {
+              button.textContent = time;
+              button.setAttribute('aria-label', `Book ${dayHeading(day)} at ${time}`);
+              button.addEventListener('click', () => pickSlot(key, time, dayHeading(day)));
+            }
+            slots.append(button);
+          }
+          section.append(heading, slots);
+          daysEl.append(section);
+        }
+      }
+
+      function pickSlot(date, time, heading) {
+        const current = state();
+        const mine = myBooking(current);
+        if (mine) {
+          already.hidden = false;
+          already.textContent = alreadyBookedLine(mine);
+          form.hidden = true;
+          already.focus?.();
+          return;
+        }
+        already.hidden = true;
+        chosenSlot = { date, time };
+        chosen.textContent = `You chose ${heading} at ${time}.`;
+        form.hidden = false;
+        document.getElementById('form-heading').focus();
+      }
+
+      function paintOwner() {
+        const rows = document.getElementById('owner-rows');
+        const empty = document.getElementById('owner-empty');
+        const table = document.getElementById('owner-table');
+        const bookings = bookingsInTimeOrder(state().bookings);
+        rows.replaceChildren();
+        empty.hidden = bookings.length > 0;
+        table.hidden = bookings.length === 0;
+        for (const booking of bookings) {
+          const row = document.createElement('tr');
+          for (const value of [booking.date, booking.time, booking.name, booking.email, booking.topic]) {
+            const cell = document.createElement('td');
+            cell.textContent = value;
+            row.append(cell);
+          }
+          rows.append(row);
+        }
+      }
+
+      topicInput.addEventListener('input', () => {
+        const left = TOPIC_LIMIT - topicInput.value.length;
+        topicLeft.textContent = left === 1 ? '1 character left' : `${left} characters left`;
+      });
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!chosenSlot) return;
+        const result = bookSlot(state(), {
+          ...chosenSlot,
+          name: nameInput.value,
+          email: emailInput.value,
+          topic: topicInput.value,
+          id: crypto.randomUUID(),
+        });
+        showError(nameInput, nameErrorEl, result.errors.name ?? '');
+        showError(emailInput, emailErrorEl, result.errors.email ?? '');
+        showError(topicInput, topicErrorEl, result.errors.topic ?? '');
+        if (!result.ok) {
+          if (result.message) {
+            already.hidden = false;
+            already.textContent = result.message;
+          }
+          const firstInvalid = [nameInput, emailInput, topicInput].find((input) => input.getAttribute('aria-invalid') === 'true');
+          firstInvalid?.focus();
+          return;
+        }
+        saveState(localStorage, result.state);
+        form.hidden = true;
+        form.reset();
+        topicLeft.textContent = '300 characters left';
+        chosenSlot = null;
+        paintConfirmation(result.state);
+        paintDays();
+        confirmationText.focus();
+      });
+
+      document.getElementById('cancel-booking').addEventListener('click', () => {
+        const current = state();
+        const next = cancelBooking(current, current.mine);
+        saveState(localStorage, next);
+        already.hidden = true;
+        paintConfirmation(next);
+        paintDays();
+      });
+
+      document.getElementById('download-csv').addEventListener('click', () => {
+        const file = new Blob([bookingsCsv(state().bookings)], { type: 'text/csv' });
+        const url = URL.createObjectURL(file);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'bookings.csv';
+        link.click();
+        URL.revokeObjectURL(url);
+      });
+
+      if (ownerMode) {
+        visitorView.hidden = true;
+        ownerView.hidden = false;
+        document.getElementById('booking-intro').textContent = 'Every booking saved in this browser.';
+        paintOwner();
+      } else {
+        paintConfirmation(state());
+        paintDays();
+      }
+    </script>
+  </body>
+</html>
