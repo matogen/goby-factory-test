@@ -217,3 +217,64 @@ export function upcomingEvents(events, today = new Date(), { city = 'All', thisM
 export function eventCities(events, today = new Date()) {
   return [...new Set(upcomingEvents(events, today).map((event) => event.city))].sort();
 }
+
+function pad(value) {
+  return String(value).padStart(2, '0');
+}
+
+function localStamp(date) {
+  return `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}T${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`;
+}
+
+function eventMoment(event) {
+  const [year, month, day] = event.date.split('-').map(Number);
+  const [hour, minute] = event.startTime.split(':').map(Number);
+  return new Date(year, month - 1, day, hour, minute, 0);
+}
+
+function icsEscape(value) {
+  return String(value).replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
+}
+
+export function calendarFile(event, now = new Date()) {
+  const start = eventMoment(event);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  return [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Goby//Events//EN',
+    'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    `UID:${event.id}@goby-events`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${localStamp(start)}`,
+    `DTEND:${localStamp(end)}`,
+    `SUMMARY:${icsEscape(event.name)}`,
+    `LOCATION:${icsEscape(event.venue)}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+    '',
+  ].join('\r\n');
+}
+
+export function countdownText(event, now = new Date()) {
+  if (isoDate(now) === event.date) return `Today at ${event.startTime}`;
+  const start = eventMoment(event);
+  const ms = Math.max(0, start.getTime() - now.getTime());
+  const totalHours = Math.floor(ms / 3600000);
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  const dayWord = days === 1 ? 'day' : 'days';
+  const hourWord = hours === 1 ? 'hour' : 'hours';
+  if (days === 0) return `Starts in ${hours} ${hourWord}`;
+  return `Starts in ${days} ${dayWord} ${hours} ${hourWord}`;
+}
+
+export function eventPageAddress(pageUrl, eventId) {
+  const url = new URL(pageUrl);
+  url.search = '';
+  url.hash = '';
+  url.searchParams.set('event', eventId);
+  return url.toString();
+}

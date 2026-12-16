@@ -10,6 +10,9 @@ import {
   reserveSeats,
   giveUpSeats,
   joinWaitingList,
+  calendarFile,
+  countdownText,
+  eventPageAddress,
   reservationLine,
   emptyReservations,
 } from '../site/events.js';
@@ -125,4 +128,26 @@ test('when no seats are left it is fully booked and a waiting list is offered', 
   const wait = joinWaitingList(first.state, event, { name: 'Bea', email: 'bea@example.com' });
   assert.equal(wait.ok, true);
   assert.ok(wait.state.waiting.some((row) => row.eventId === event.id && row.email === 'bea@example.com'));
+});
+
+test('add to calendar is one hour at the venue, and the countdown names days and hours', () => {
+  const event = buildEvents(today).find((item) => item.name === 'City walk and chat');
+  const file = calendarFile(event, new Date('2026-12-16T08:00:00Z'));
+  const start = event.date.replaceAll('-', '') + 'T' + event.startTime.replace(':', '') + '00';
+  const [hour, minute] = event.startTime.split(':').map(Number);
+  const endHour = String(hour + 1).padStart(2, '0');
+  const end = event.date.replaceAll('-', '') + 'T' + endHour + String(minute).padStart(2, '0') + '00';
+  assert.match(file, new RegExp('DTSTART:' + start));
+  assert.match(file, new RegExp('DTEND:' + end));
+  assert.match(file, new RegExp('LOCATION:' + event.venue));
+  const now = new Date(2026, 11, 16, 6, 0, 0);
+  const later = buildEvents(now).find((item) => item.name === 'City walk and chat');
+  assert.equal(countdownText(later, now), 'Starts in 3 days 4 hours');
+  assert.equal(countdownText(later, new Date(2026, 11, 19, 8, 0, 0)), `Today at ${later.startTime}`);
+  assert.equal(eventPageAddress('https://example.test/events.html', later.id), `https://example.test/events.html?event=${later.id}`);
+  const page = readFileSync(new URL('../site/events.html', import.meta.url), 'utf8');
+  assert.match(page, /Add to calendar/);
+  assert.match(page, /Copy link/);
+  assert.match(page, /Link copied/);
+  assert.match(page, /id="countdown"/);
 });
