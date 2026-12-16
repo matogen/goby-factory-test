@@ -98,3 +98,16 @@ test('browser tab says Goby factory test', () => {
   const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
   assert.match(html, /<title>Goby factory test<\/title>/);
 });
+
+test('copy greeting button is a little bigger so a finger can tap it on a phone', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const button = style.match(/button\s*\{([^}]*)\}/);
+  assert.ok(button, 'copy button should have its own size');
+  const rule = button[1];
+  const minHeight = rule.match(/min-height:\s*([\d.]+)px/);
+  assert.ok(minHeight, 'button should set a minimum height in pixels');
+  assert.ok(Number(minHeight[1]) >= 44, 'button should be at least 44px tall so a finger can tap it');
+  assert.match(rule, /font-size:\s*1\.125rem/, 'button words should be a little larger');
+  assert.match(rule, /padding:\s*0\.75rem 1\.25rem/, 'button should have a little more room around the words');
+});
