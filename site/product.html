@@ -29,6 +29,8 @@
         <p class="muted" id="product-category"></p>
         <p class="rating" id="product-rating"></p>
         <div class="stars" id="product-stars" role="group" aria-label="Rate this product"></div>
+        <p id="product-stock" class="muted" aria-live="polite"></p>
+        <button type="button" id="add-to-basket">Add to basket</button>
         <section id="write-review" aria-labelledby="write-review-heading">
           <h2 id="write-review-heading">Write a review</h2>
           <form id="review-form">
@@ -72,7 +74,6 @@
           <ul id="review-list"></ul>
           <button type="button" id="review-more">Show more</button>
         </section>
-        <button type="button" id="add-to-basket">Add to basket</button>
         <p><a href="shop.html">Back to the shop</a></p>
       </article>
     </main>
@@ -83,7 +84,6 @@
         productById,
         formatMoney,
         initials,
-        addToCart,
         cartCount,
         readJson,
         writeJson,
@@ -92,6 +92,10 @@
         setRating,
         ratingFor,
         ratingSummary,
+        stockFor,
+        stockStatus,
+        loadStock,
+        addToCart,
       } from './shop.js';
       import {
         charactersLeft,
@@ -165,10 +169,20 @@
             stars.append(button);
           }
         }
-        document.getElementById('add-to-basket').addEventListener('click', () => {
-          writeJson(localStorage, CART_KEY, addToCart(readJson(localStorage, CART_KEY, []), product.id));
-          paintCount();
-        });
+        const addButton = document.getElementById('add-to-basket');
+        const stock = loadStock(localStorage);
+        const status = stockStatus(stockFor(stock, product.id));
+        document.getElementById('product-stock').textContent = status.label;
+        if (status.soldOut) {
+          addButton.textContent = 'Sold out';
+          addButton.disabled = true;
+          addButton.setAttribute('aria-disabled', 'true');
+        } else {
+          addButton.addEventListener('click', () => {
+            writeJson(localStorage, CART_KEY, addToCart(readJson(localStorage, CART_KEY, []), product.id, loadStock(localStorage)));
+            paintCount();
+          });
+        }
         const reviewForm = document.getElementById('review-form');
         const reviewName = document.getElementById('review-name');
         const reviewText = document.getElementById('review-text');
