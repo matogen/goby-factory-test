@@ -277,7 +277,8 @@
         if (ownerMode) paintOwner();
       });
 
-      newsletterUnsub.addEventListener('click', () => {
+      newsletterUnsub.addEventListener('click', (event) => {
+        event.preventDefault();
         const current = loadCurrentEmail(localStorage);
         const next = unsubscribe(loadSubscriptions(localStorage), current);
         saveSubscriptions(localStorage, next);
