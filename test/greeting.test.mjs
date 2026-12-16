@@ -59,3 +59,19 @@ test('page uses a dark background, soft grey words and a soft green greeting', (
   assert.ok(green > red + 20 && green > blue + 10, `heading ${heading} should be green`);
   assert.ok(green < 210 && red > 80, `heading ${heading} should be a soft green, not neon`);
 });
+
+test('page has a small footer that says Made with Goby and opens goby.chat in a new tab', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const footer = html.match(/<footer[\s\S]*?<\/footer>/);
+  assert.ok(footer, 'page should have a footer at the bottom');
+  assert.match(footer[0], /Made with Goby/);
+  assert.match(footer[0], /href="https:\/\/goby\.chat"/);
+  assert.match(footer[0], /target="_blank"/);
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  assert.match(style, /footer\s*\{[^}]*font-size:\s*0\.85rem/);
+  const body = style.match(/body\s*\{([^}]*)\}/)[1];
+  assert.match(body, /min-height:\s*100vh/, 'page should fill the screen so the footer can sit at the bottom');
+  assert.match(body, /display:\s*flex/, 'page should stack its parts so the footer can drop to the bottom');
+  assert.match(body, /flex-direction:\s*column/);
+  assert.match(style, /footer\s*\{[^}]*margin-top:\s*auto/, 'footer should be pushed to the bottom of the page');
+});
