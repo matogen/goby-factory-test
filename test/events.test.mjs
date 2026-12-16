@@ -73,6 +73,7 @@ test('the main page links to Events and the events page links back', () => {
   assert.match(page, /This month/);
   assert.match(page, /id="events"/);
   assert.match(page, /upcomingEvents/);
+  assert.match(page, /Upcoming events/);
 });
 
 test('reserving seats lowers seats left, and giving them up frees them', () => {
