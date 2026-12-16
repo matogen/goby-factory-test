@@ -20,6 +20,7 @@
       </form>
       <section id="staff-area" hidden>
         <h2>Staff notes</h2>
+        <p id="today"></p>
         <p id="staff-note-count"></p>
         <ul id="staff-notes"></ul>
         <button type="button" id="print-notes">Print notes</button>
@@ -28,6 +29,7 @@
     </main>
     <script type="module">
       import { STAFF_KEY, STAFF_NOTES, checkLogin } from './staff.js';
+      import { todayLine } from './greeting.js';
       const form = document.getElementById('sign-in');
       const area = document.getElementById('staff-area');
       const error = document.getElementById('sign-in-error');
@@ -35,8 +37,14 @@
         const signedIn = sessionStorage.getItem(STAFF_KEY) === 'yes';
         form.hidden = signedIn;
         area.hidden = !signedIn;
-        document.getElementById('staff-notes').innerHTML = signedIn ? STAFF_NOTES.map((n) => `<li>${n}</li>`).join('') : '';
-        document.getElementById('staff-note-count').textContent = signedIn ? `${STAFF_NOTES.length} notes` : '';
+        if (signedIn) {
+          document.getElementById('today').textContent = todayLine();
+          document.getElementById('staff-note-count').textContent = `${STAFF_NOTES.length} notes`;
+          document.getElementById('staff-notes').innerHTML = STAFF_NOTES.map((n) => `<li>${n}</li>`).join('');
+        } else {
+          document.getElementById('staff-note-count').textContent = '';
+          document.getElementById('staff-notes').innerHTML = '';
+        }
       }
       document.getElementById('print-notes').addEventListener('click', () => { window.print(); });
       form.addEventListener('submit', async (event) => {
