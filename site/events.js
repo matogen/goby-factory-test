@@ -266,6 +266,10 @@ export function joinWaitingList(state, event, input) {
 }
 
 
+export function eventAddress(id) {
+  return `/event.html?id=${encodeURIComponent(id)}`;
+}
+
 export function formatEventDate(iso) {
   const [year, month, day] = iso.split('-').map(Number);
   const date = new Date(year, month - 1, day);

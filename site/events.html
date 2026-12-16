@@ -51,6 +51,7 @@
         </p>
         <p id="copy-note" hidden>Link copied</p>
         <p id="seats-left" class="muted"></p>
+        <p>Address: <a id="event-address" href=""></a></p>
         <p id="fully-booked" hidden>Fully booked</p>
         <p id="reservation-line" hidden></p>
         <button type="button" id="give-up" hidden>Give up my seats</button>
@@ -138,12 +139,12 @@
         myHold,
         calendarFile,
         countdownText,
-        eventPageAddress,
         eventRows,
         guestsFor,
         waitingFor,
         guestListCsv,
         moveFirstWaiterToGuests,
+        eventAddress,
       } from './events.js';
       const citySelect = document.getElementById('city');
       const thisMonth = document.getElementById('this-month');
@@ -198,6 +199,10 @@
           if (current) document.getElementById('countdown').textContent = countdownText(current, new Date());
         }, 60000);
         document.getElementById('seats-left').textContent = left === 1 ? '1 seat left' : `${left} seats left`;
+        const address = eventAddress(event.id);
+        const addressLink = document.getElementById('event-address');
+        addressLink.href = `event.html?id=${encodeURIComponent(event.id)}`;
+        addressLink.textContent = address;
         document.getElementById('fully-booked').hidden = left > 0;
         document.getElementById('reservation-line').hidden = !line;
         document.getElementById('reservation-line').textContent = line;
@@ -215,11 +220,12 @@
         list.replaceChildren();
         empty.hidden = shown.length > 0;
         for (const event of shown) {
-          const card = document.createElement('button');
-          card.type = 'button';
+          const card = document.createElement('a');
           card.className = 'card';
+          card.href = `event.html?id=${encodeURIComponent(event.id)}`;
           card.style.textAlign = 'left';
-          card.style.width = '100%';
+          card.style.color = 'inherit';
+          card.style.textDecoration = 'none';
           const left = seatsLeft(event, state);
           const title = document.createElement('h2');
           title.textContent = event.name;
@@ -233,11 +239,6 @@
           seats.className = 'muted';
           seats.textContent = left === 1 ? '1 seat left' : `${left} seats left`;
           card.append(title, when, place, about, seats);
-          card.addEventListener('click', () => {
-            openId = event.id;
-            paintDetail();
-            detail.scrollIntoView({ block: 'nearest' });
-          });
           list.append(card);
         }
         paintDetail();
@@ -298,8 +299,18 @@
       document.getElementById('copy-link').addEventListener('click', async () => {
         const item = eventById(openId);
         if (!item) return;
+        const address = eventAddress(item.id);
         const note = document.getElementById('copy-note');
-        await navigator.clipboard.writeText(eventPageAddress(location.href, item.id));
+        try {
+          await navigator.clipboard.writeText(address);
+        } catch {
+          const field = document.createElement('textarea');
+          field.value = address;
+          document.body.append(field);
+          field.select();
+          document.execCommand('copy');
+          field.remove();
+        }
         note.hidden = false;
         note.textContent = 'Link copied';
         clearTimeout(copyTimer);

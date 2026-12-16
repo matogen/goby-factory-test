@@ -20,6 +20,7 @@ import {
   waitingFor,
   guestListCsv,
   moveFirstWaiterToGuests,
+  eventAddress,
 } from '../site/events.js';
 
 const today = new Date(2026, 11, 16);
@@ -188,4 +189,17 @@ test('organiser sees reserved seats, waiting list size, guests in join order, a 
   assert.match(home, /href="events\.html\?owner=1"/);
   assert.match(home, /Organiser view/);
   assert.doesNotMatch(home, /organiser\.html/);
+});
+
+test('each event has its own address, the list links to it, and copy link copies it', () => {
+  const event = buildEvents(today).find((item) => item.name === 'Morning welcome circle');
+  assert.equal(eventAddress(event.id), `/event.html?id=${event.id}`);
+  const list = readFileSync(new URL('../site/events.html', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../site/event.html', import.meta.url), 'utf8');
+  assert.match(list, /event\.html\?id=/);
+  assert.match(page, /id="copy-link"/);
+  assert.match(page, /Copy link/);
+  assert.match(page, /Reserve a seat/);
+  assert.match(page, /URLSearchParams/);
+  assert.match(page, /eventAddress/);
 });
