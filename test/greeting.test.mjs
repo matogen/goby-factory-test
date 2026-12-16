@@ -139,3 +139,19 @@ test('a small Last updated note sits under the copy button and uses the date lin
   assert.match(rule[1], /font-style:\s*italic/, 'note should be italic');
   assert.match(rule[1], /color:\s*#9aa1ab/, 'note should be grey so it looks secondary');
 });
+
+test('a Version 1.8 line sits under the Last updated note in the same small grey italic style', () => {
+  const html = readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
+  const last = html.indexOf('id="last-updated"');
+  const version = html.indexOf('id="site-version"');
+  const today = html.indexOf('id="today"');
+  assert.ok(last !== -1 && version > last, 'Version line should sit under the Last updated note');
+  assert.ok(today === -1 || version < today, 'Version line should sit directly under the Last updated note');
+  assert.match(html, />Version 1\.8</);
+  const style = html.match(/<style>([\s\S]*?)<\/style>/)[1];
+  const rule = style.match(/#site-version\s*\{([^}]*)\}/) || style.match(/#last-updated\s*,\s*#site-version\s*\{([^}]*)\}/) || style.match(/#site-version\s*,\s*#last-updated\s*\{([^}]*)\}/);
+  assert.ok(rule, 'Version line should use the same small grey italic style as Last updated');
+  assert.match(rule[1], /font-size:\s*0\.75rem/, 'version should be small');
+  assert.match(rule[1], /font-style:\s*italic/, 'version should be italic');
+  assert.match(rule[1], /color:\s*#9aa1ab/, 'version should be grey');
+});
