@@ -1,6 +1,7 @@
 // Shop rules for the static page. Money is whole cents so totals stay exact.
 
 export const CART_KEY = 'goby-shop-cart';
+export const RATINGS_KEY = 'goby-shop-ratings';
 export const ORDERS_KEY = 'goby-shop-orders';
 export const DELIVERY_CENTS = 6000;
 export const FREE_DELIVERY_FROM_CENTS = 50000;
@@ -21,6 +22,29 @@ const BY_ID = new Map(PRODUCTS.map((product) => [product.id, product]));
 
 export function productById(id) {
   return BY_ID.get(id) || null;
+}
+
+
+export function setRating(ratings, productId, stars) {
+  const next = ratings && typeof ratings === 'object' ? { ...ratings } : {};
+  const n = Math.trunc(Number(stars));
+  if (!productById(productId) || n < 1 || n > 5) return next;
+  next[productId] = n;
+  return next;
+}
+
+export function ratingFor(ratings, productId) {
+  const n = Math.trunc(Number(ratings?.[productId]));
+  return n >= 1 && n <= 5 ? n : null;
+}
+
+export function ratingSummary(ratings, productId) {
+  const mine = ratingFor(ratings, productId);
+  if (!mine) return { average: null, count: 0, mine: null, text: 'No ratings yet' };
+  const count = 1;
+  const average = mine;
+  const label = count === 1 ? '1 rating' : `${count} ratings`;
+  return { average, count, mine, text: `${average.toFixed(1)} (${label})` };
 }
 
 export function formatMoney(cents) {
