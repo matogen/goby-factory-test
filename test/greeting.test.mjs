@@ -11,14 +11,14 @@ test('shows today under the greeting in English', () => {
   assert.equal(todayLine(date), 'Today is Tuesday, 15 December 2026');
 });
 
-test('shows how many days are left until the next year under the date', () => {
+test('shows how many days are left in this year under the date', () => {
   const date = new Date(2026, 11, 16);
-  assert.equal(yearEndLine(date), '16 days until 2027');
+  assert.equal(yearEndLine(date), '16 days left in 2026');
 });
 
 test('says day, not days, when one day is left', () => {
   const date = new Date(2026, 11, 31);
-  assert.equal(yearEndLine(date), '1 day until 2027');
+  assert.equal(yearEndLine(date), '1 day left in 2026');
 });
 
 test('page shows the year-end line directly under the date', () => {
