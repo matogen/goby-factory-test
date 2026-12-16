@@ -19,7 +19,7 @@ export function yearEndLine(date = new Date()) {
   const nextYear = new Date(year + 1, 0, 1);
   const days = Math.round((nextYear - today) / 86400000);
   const word = days === 1 ? 'day' : 'days';
-  return `${days} ${word} until ${year + 1}`;
+  return `${days} ${word} left in ${year}`;
 }
 
 export const COPY_RESET_MS = 2000;
