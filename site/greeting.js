@@ -9,8 +9,16 @@ export function greeting(name) {
   return `Welcome, ${shown}!`;
 }
 
+export function dateLine(date = new Date()) {
+  return `${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
 export function todayLine(date = new Date()) {
-  return `Today is ${WEEKDAYS[date.getDay()]}, ${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+  return `Today is ${dateLine(date)}`;
+}
+
+export function lastUpdatedLine(date = new Date()) {
+  return `Last updated ${dateLine(date)}`;
 }
 
 export function yearEndLine(date = new Date()) {
