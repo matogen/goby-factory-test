@@ -4,6 +4,7 @@ export const CART_KEY = 'goby-shop-cart';
 export const RATINGS_KEY = 'goby-shop-ratings';
 export const ORDERS_KEY = 'goby-shop-orders';
 export const POINTS_KEY = 'goby-shop-points';
+export const VOUCHERS_KEY = 'goby-shop-vouchers';
 export const DELIVERY_CENTS = 6000;
 export const FREE_DELIVERY_FROM_CENTS = 50000;
 export const PROMO_CODE = 'GOBY10';
@@ -21,7 +22,14 @@ export const PRODUCTS = [
   { id: 'water-bottle', name: 'Water bottle', description: 'A steel bottle that keeps drinks cold.', priceCents: 22900, category: 'Drinkware' },
 ];
 
-const BY_ID = new Map(PRODUCTS.map((product) => [product.id, product]));
+export const VOUCHER_PRODUCTS = [
+  { id: 'voucher-100', name: 'Gift voucher R 100.00', description: 'A gift voucher for R 100.00. No VAT is charged.', priceCents: 10000, category: 'Vouchers', voucher: true },
+  { id: 'voucher-250', name: 'Gift voucher R 250.00', description: 'A gift voucher for R 250.00. No VAT is charged.', priceCents: 25000, category: 'Vouchers', voucher: true },
+  { id: 'voucher-500', name: 'Gift voucher R 500.00', description: 'A gift voucher for R 500.00. No VAT is charged.', priceCents: 50000, category: 'Vouchers', voucher: true },
+];
+
+const BY_ID = new Map([...PRODUCTS, ...VOUCHER_PRODUCTS].map((product) => [product.id, product]));
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function productById(id) {
   return BY_ID.get(id) || null;
@@ -189,7 +197,16 @@ export function totalsText(priced, { pointsBalance } = {}) {
     rows.push(`Points ${formatMoney(priced.pointsDiscountCents)}`);
   }
   rows.push(`Delivery ${formatMoney(priced.deliveryCents)}`);
+  if (priced.voucherAppliedCents > 0) {
+    rows.push(`Voucher ${priced.voucherCode} off ${formatMoney(priced.voucherAppliedCents)}`);
+  }
   rows.push(`Total ${formatMoney(priced.totalCents)}`);
+  if (priced.voucherAppliedCents > 0 && priced.voucherRemainingCents != null) {
+    rows.push(`Voucher remaining ${formatMoney(priced.voucherRemainingCents)}`);
+  }
+  for (const issued of priced.issuedVouchers || []) {
+    rows.push(`Gift voucher ${issued.code} remaining ${formatMoney(issued.remainingCents)}`);
+  }
   if (priced.pointsEarned > 0) {
     rows.push(`Points earned ${priced.pointsEarned}`);
   }
@@ -200,20 +217,81 @@ export function totalsText(priced, { pointsBalance } = {}) {
   return rows;
 }
 
-export function quote(cart, promo = '', spendPoints = 0, pointsBalance = Infinity) {
+export function normalizeVoucherCode(code) {
+  return String(code ?? '').trim().toUpperCase();
+}
+
+export function makeVoucherCode(random = Math.random) {
+  const block = () => Array.from({ length: 4 }, () => CODE_ALPHABET[Math.floor(random() * CODE_ALPHABET.length)]).join('');
+  return `GV-${block()}-${block()}`;
+}
+
+export function applyVoucher(totalCents, code, vouchers) {
+  const key = normalizeVoucherCode(code);
+  if (!key) {
+    return { voucherError: '', voucherCode: '', voucherAppliedCents: 0, voucherRemainingCents: null };
+  }
+  const found = (vouchers || []).find((item) => item.code === key);
+  if (!found) {
+    return { voucherError: 'That voucher code is not valid', voucherCode: key, voucherAppliedCents: 0, voucherRemainingCents: null };
+  }
+  const balance = Math.max(0, Math.trunc(Number(found.remainingCents) || 0));
+  if (balance <= 0) {
+    return { voucherError: 'That voucher has no value left', voucherCode: key, voucherAppliedCents: 0, voucherRemainingCents: 0 };
+  }
+  const due = Math.max(0, Math.trunc(Number(totalCents) || 0));
+  const applied = Math.min(balance, due);
+  return { voucherError: '', voucherCode: key, voucherAppliedCents: applied, voucherRemainingCents: balance - applied };
+}
+
+function issueVoucherCodes(lines, existing, random) {
+  const next = (existing || []).map((item) => ({ ...item }));
+  const issued = [];
+  for (const line of lines) {
+    if (!line.voucher) continue;
+    for (let i = 0; i < line.qty; i += 1) {
+      let code = makeVoucherCode(random);
+      let guard = 0;
+      while (next.some((item) => item.code === code) && guard < 30) {
+        code = makeVoucherCode(random);
+        guard += 1;
+      }
+      const created = { code, remainingCents: line.priceCents, initialCents: line.priceCents };
+      next.push(created);
+      issued.push(created);
+    }
+  }
+  return { vouchers: next, issued };
+}
+
+export function quote(cart, promo = '', spendPoints = 0, pointsBalance = Infinity, voucherCode = '', vouchers = []) {
   const lines = [];
-  let subtotalCents = 0;
-  let itemCount = 0;
+  let goodsCents = 0;
+  let goodsCount = 0;
+  let voucherPurchaseCents = 0;
   for (const line of cart || []) {
     const product = productById(line.id);
     if (!product) continue;
     const qty = Math.max(0, Math.trunc(Number(line.qty) || 0));
     const lineCents = product.priceCents * qty;
-    subtotalCents += lineCents;
-    itemCount += qty;
-    lines.push({ id: product.id, name: product.name, qty, priceCents: product.priceCents, lineCents });
+    lines.push({ id: product.id, name: product.name, qty, priceCents: product.priceCents, lineCents, voucher: Boolean(product.voucher) });
+    if (product.voucher) voucherPurchaseCents += lineCents;
+    else {
+      goodsCents += lineCents;
+      goodsCount += qty;
+    }
   }
-  return { lines, ...priceBreakdown({ subtotalCents, itemCount, promo, spendPoints, pointsBalance }) };
+  const priced = priceBreakdown({ subtotalCents: goodsCents, itemCount: goodsCount, promo, spendPoints, pointsBalance });
+  const beforeVoucher = priced.totalCents + voucherPurchaseCents;
+  const voucher = applyVoucher(beforeVoucher, voucherCode, vouchers);
+  return {
+    lines,
+    ...priced,
+    subtotalCents: goodsCents + voucherPurchaseCents,
+    voucherPurchaseCents,
+    ...voucher,
+    totalCents: beforeVoucher - voucher.voucherAppliedCents,
+  };
 }
 
 function digits(value) {
@@ -253,12 +331,13 @@ function nextNumber(orders) {
   return `ORD-${String(highest + 1).padStart(4, '0')}`;
 }
 
-export function placeOrder({ cart, orders, fields, pointsBalance = 0, now = new Date() }) {
+export function placeOrder({ cart, orders, fields, pointsBalance = 0, vouchers = [], now = new Date(), random = Math.random }) {
   const errors = fieldErrors(fields);
   const balance = Math.max(0, Math.trunc(Number(pointsBalance) || 0));
-  const priced = quote(cart, fields.promo, fields.points, balance);
-  if (!errors.ok || priced.promoError || priced.pointsError || priced.lines.length === 0) {
-    return { ok: false, errors, quote: priced, cart, orders: orders || [], order: null, confirmation: '', pointsBalance: balance };
+  const held = (vouchers || []).map((item) => ({ ...item }));
+  const priced = quote(cart, fields.promo, fields.points, balance, fields.voucher, held);
+  if (!errors.ok || priced.promoError || priced.pointsError || priced.voucherError || priced.lines.length === 0) {
+    return { ok: false, errors, quote: priced, cart, orders: orders || [], order: null, confirmation: '', pointsBalance: balance, vouchers: held };
   }
   const order = {
     number: nextNumber(orders),
@@ -284,9 +363,18 @@ export function placeOrder({ cart, orders, fields, pointsBalance = 0, now = new 
     pointsDiscountCents: priced.pointsDiscountCents,
     pointsEarned: priced.pointsEarned,
     pointsBalance: balance - priced.pointsSpent + priced.pointsEarned,
+    voucherCode: priced.voucherCode,
+    voucherAppliedCents: priced.voucherAppliedCents,
+    voucherRemainingCents: priced.voucherRemainingCents,
     status: 'New',
     statusChangedAt: dateTimeKey(now),
   };
+  let nextVouchers = held.map((item) => (
+    item.code === priced.voucherCode ? { ...item, remainingCents: priced.voucherRemainingCents } : item
+  ));
+  const issued = issueVoucherCodes(priced.lines, nextVouchers, random);
+  nextVouchers = issued.vouchers;
+  order.issuedVouchers = issued.issued;
   return {
     ok: true,
     errors,
@@ -296,6 +384,8 @@ export function placeOrder({ cart, orders, fields, pointsBalance = 0, now = new 
     order,
     confirmation: `We will email you at ${order.email}`,
     pointsBalance: order.pointsBalance,
+    vouchers: nextVouchers,
+    issuedVouchers: issued.issued,
   };
 }
 

@@ -22,6 +22,7 @@ import {
   setRating,
   ratingFor,
   ratingSummary,
+  VOUCHER_PRODUCTS,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -494,4 +495,98 @@ test('the basket and confirmation show the points balance', () => {
   assert.match(checkout, /POINTS_KEY/);
   const notebook = quote([{ id: 'notebook', qty: 1 }], '');
   assert.ok(totalsText(notebook, { pointsBalance: 12 }).some((line) => line.includes('12')));
+});
+
+const validFields = {
+  name: 'Ada Lovelace',
+  email: 'ada@example.com',
+  cellphone: '0821234567',
+  street: '1 Loop Street',
+  suburb: 'Gardens',
+  city: 'Cape Town',
+  postal: '8001',
+  promo: '',
+  points: '',
+  voucher: '',
+};
+
+test('a customer can buy a voucher for R 100.00, R 250.00 or R 500.00', () => {
+  const shop = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  assert.match(shop, /VOUCHER_PRODUCTS/);
+  assert.equal(VOUCHER_PRODUCTS.length, 3);
+  assert.deepEqual(VOUCHER_PRODUCTS.map((product) => product.priceCents), [10000, 25000, 50000]);
+  for (const cents of [10000, 25000, 50000]) {
+    assert.equal(formatMoney(cents), cents === 10000 ? 'R 100.00' : cents === 25000 ? 'R 250.00' : 'R 500.00');
+  }
+});
+
+test('buying a voucher is not discounted, earns no points, and has no VAT', () => {
+  const five = quote([{ id: 'voucher-100', qty: 5 }], 'GOBY10');
+  assert.equal(five.volumeDiscountCents, 0);
+  assert.equal(five.promoDiscountCents, 0);
+  assert.equal(five.vatCents, 0);
+  assert.equal(five.pointsEarned, 0);
+  assert.equal(five.deliveryCents, 0);
+  assert.equal(five.totalCents, 50000);
+  const mixed = quote([{ id: 'sticker-pack', qty: 5 }, { id: 'voucher-100', qty: 1 }], 'GOBY10');
+  assert.equal(mixed.volumeDiscountCents, 1225);
+  assert.equal(mixed.promoDiscountCents, 2328);
+  assert.equal(mixed.voucherPurchaseCents, 10000);
+  assert.equal(mixed.vatCents, quote([{ id: 'sticker-pack', qty: 5 }], 'GOBY10').vatCents);
+  const placed = placeOrder({
+    cart: [{ id: 'voucher-250', qty: 1 }],
+    orders: [],
+    fields: validFields,
+    pointsBalance: 40,
+    random: () => 0,
+  });
+  assert.equal(placed.ok, true);
+  assert.equal(placed.order.vatCents, 0);
+  assert.equal(placed.order.pointsEarned, 0);
+  assert.equal(placed.pointsBalance, 40);
+  assert.equal(placed.order.totalCents, 25000);
+  assert.equal(placed.issuedVouchers[0].code, 'GV-AAAA-AAAA');
+  assert.equal(placed.issuedVouchers[0].remainingCents, 25000);
+  assert.match(placed.issuedVouchers[0].code, /^GV-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{4}$/);
+});
+
+test('a voucher code takes its remaining value off the total including delivery, and the rest stays', () => {
+  const vouchers = [{ code: 'GV-7K2M-9QXD', remainingCents: 25000, initialCents: 25000 }];
+  const priced = quote([{ id: 'mug', qty: 1 }], '', 0, Infinity, 'gv-7k2m-9qxd', vouchers);
+  assert.equal(priced.deliveryCents, 6000);
+  assert.equal(priced.voucherAppliedCents, 20900);
+  assert.equal(priced.totalCents, 0);
+  assert.equal(priced.voucherRemainingCents, 4100);
+  assert.equal(priced.pointsEarned, quote([{ id: 'mug', qty: 1 }]).pointsEarned);
+  const placed = placeOrder({
+    cart: [{ id: 'mug', qty: 1 }],
+    orders: [],
+    vouchers,
+    fields: { ...validFields, voucher: 'GV-7K2M-9QXD' },
+    pointsBalance: 0,
+  });
+  assert.equal(placed.ok, true);
+  assert.equal(placed.order.totalCents, 0);
+  assert.equal(placed.order.voucherRemainingCents, 4100);
+  assert.equal(placed.vouchers[0].remainingCents, 4100);
+  assert.ok(totalsText(placed.order).some((line) => line.includes('GV-7K2M-9QXD')));
+  assert.ok(totalsText(placed.order).some((line) => line.includes('Voucher remaining R 41.00')));
+  const unknown = quote([{ id: 'mug', qty: 1 }], '', 0, Infinity, 'NOPE', vouchers);
+  assert.equal(unknown.voucherError, 'That voucher code is not valid');
+  const spent = placeOrder({
+    cart: [{ id: 'mug', qty: 1 }],
+    orders: [],
+    vouchers: [{ code: 'GV-7K2M-9QXD', remainingCents: 0, initialCents: 25000 }],
+    fields: { ...validFields, voucher: 'GV-7K2M-9QXD' },
+  });
+  assert.equal(spent.ok, false);
+  assert.equal(spent.quote.voucherError, 'That voucher has no value left');
+});
+
+test('checkout has a voucher code and the shop lists the three vouchers', () => {
+  const checkout = readFileSync(new URL('../site/checkout.html', import.meta.url), 'utf8');
+  const shop = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  assert.match(checkout, /id="voucher"/);
+  assert.match(checkout, /VOUCHERS_KEY/);
+  assert.match(shop, /Vouchers/);
 });
