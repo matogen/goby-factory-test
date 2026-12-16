@@ -144,3 +144,8 @@ test('the help page heading is "Help centre"', () => {
   const helpPage = readFileSync(new URL('../site/help.html', import.meta.url), 'utf8');
   assert.match(helpPage, /<h1>Help centre<\/h1>/);
 });
+
+test('help page shows contact line under the heading', () => {
+  const helpPage = readFileSync(new URL('../site/help.html', import.meta.url), 'utf8');
+  assert.match(helpPage, /Can't find it\? Email us at help@example\.com/);
+});
