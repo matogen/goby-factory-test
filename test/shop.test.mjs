@@ -127,6 +127,8 @@ test('checkout errors sit beside each field, and a South African number is 10 di
     suburb: 'Gardens',
     city: 'Cape Town',
     postal: '8001',
+      province: 'Gauteng',
+    province: 'Gauteng',
   }).ok, true);
 });
 
@@ -142,6 +144,7 @@ test('placing an order numbers it, keeps the items and totals, and empties the c
       suburb: 'Gardens',
       city: 'Cape Town',
       postal: '8001',
+      province: 'Gauteng',
       promo: 'GOBY10',
     },
     now: new Date(2026, 11, 16),
@@ -163,6 +166,7 @@ test('placing an order numbers it, keeps the items and totals, and empties the c
       suburb: 'Sea Point',
       city: 'Cape Town',
       postal: '8005',
+      province: 'Gauteng',
       promo: '',
     },
     now: new Date(2026, 11, 16),
@@ -182,6 +186,7 @@ test('orders are newest first, status moves New to Packed to Sent, and the summa
       suburb: 'Gardens',
       city: 'Cape Town',
       postal: '8001',
+      province: 'Gauteng',
       promo: '',
     },
     now: new Date(2026, 11, 16),
@@ -211,12 +216,13 @@ test('CSV lists every order with the columns we asked for', () => {
       suburb: 'Gardens',
       city: 'Cape Town',
       postal: '8001',
+      province: 'Gauteng',
       promo: '',
     },
     now: new Date(2026, 11, 16),
   });
   const csv = toCsv(placed.orders);
-  assert.equal(csv.split('\n')[0], 'order,date,name,email,cellphone,items,total,status,discount,vat');
+  assert.equal(csv.split('\n')[0], 'order,date,name,email,cellphone,province,items,total,status,discount,vat');
   assert.match(csv, /ORD-0001,2026-12-16,Ada Lovelace,ada@example.com,0821234567/);
   assert.match(csv, /Mug x 1; Cap x 2/);
 });
@@ -341,6 +347,7 @@ test('the order stores VAT and the CSV ends with discount and vat', () => {
       suburb: 'Gardens',
       city: 'Cape Town',
       postal: '8001',
+      province: 'Gauteng',
       promo: 'GOBY10',
     },
     now: new Date(2026, 11, 16),
@@ -458,6 +465,7 @@ test('placing an order spends and earns exact points and returns the new balance
       suburb: 'Gardens',
       city: 'Cape Town',
       postal: '8001',
+      province: 'Gauteng',
       promo: '',
       points: '4',
     },
@@ -481,6 +489,7 @@ test('placing an order spends and earns exact points and returns the new balance
       suburb: 'Gardens',
       city: 'Cape Town',
       postal: '8001',
+      province: 'Gauteng',
       promo: '',
       points: '4',
     },
@@ -509,6 +518,7 @@ const validFields = {
   suburb: 'Gardens',
   city: 'Cape Town',
   postal: '8001',
+      province: 'Gauteng',
   promo: '',
   points: '',
   voucher: '',
@@ -641,4 +651,71 @@ test('shop and product pages show stock and a sold-out button', () => {
   assert.match(page, /STOCK_KEY/);
   assert.match(page, /stockStatus/);
   assert.match(page, /Sold out/);
+});
+
+test('delivery follows the province, free delivery starts later in the Northern Cape and Limpopo, and vouchers alone have none', () => {
+  const gauteng = quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Gauteng');
+  assert.equal(gauteng.deliveryCents, 6000);
+  assert.equal(gauteng.province, 'Gauteng');
+  assert.ok(totalsText(gauteng).some((line) => line === 'Delivery Gauteng R 60.00'));
+  const northWest = quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'North West');
+  assert.equal(northWest.deliveryCents, 6000);
+  const westernCape = quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Western Cape');
+  assert.equal(westernCape.deliveryCents, 8500);
+  assert.equal(quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'KwaZulu-Natal').deliveryCents, 8500);
+  assert.equal(quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Free State').deliveryCents, 8500);
+  assert.equal(quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Eastern Cape').deliveryCents, 11000);
+  assert.equal(quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Mpumalanga').deliveryCents, 11000);
+  const free = quote([{ id: 'hoodie', qty: 1 }], '', 0, Infinity, '', [], 'Eastern Cape');
+  assert.equal(free.goodsCents, 54900);
+  assert.equal(free.deliveryCents, 0);
+  assert.ok(totalsText(free).some((line) => line === 'Delivery Eastern Cape R 0.00'));
+  const afterPoints = priceBreakdown({ subtotalCents: 50000, itemCount: 1, spendPoints: 1, province: 'Gauteng' });
+  assert.equal(afterPoints.moneyGoodsCents, 49950);
+  assert.equal(afterPoints.deliveryCents, 6000);
+  assert.equal(priceBreakdown({ subtotalCents: 50000, itemCount: 1, province: 'Western Cape' }).deliveryCents, 0);
+  const northernUnder = priceBreakdown({ subtotalCents: 74999, itemCount: 1, province: 'Northern Cape' });
+  assert.equal(northernUnder.deliveryCents, 11000);
+  const northernFree = priceBreakdown({ subtotalCents: 75000, itemCount: 1, province: 'Northern Cape' });
+  assert.equal(northernFree.deliveryCents, 0);
+  const limpopoUnder = priceBreakdown({ subtotalCents: 74999, itemCount: 1, province: 'Limpopo' });
+  assert.equal(limpopoUnder.deliveryCents, 11000);
+  const limpopoFree = priceBreakdown({ subtotalCents: 75000, itemCount: 1, province: 'Limpopo' });
+  assert.equal(limpopoFree.deliveryCents, 0);
+  assert.equal(quote([{ id: 'voucher-100', qty: 1 }], '', 0, Infinity, '', [], 'Limpopo').deliveryCents, 0);
+  const missing = fieldErrors({
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+    cellphone: '0821234567',
+    street: '1 Loop Street',
+    suburb: 'Gardens',
+    city: 'Cape Town',
+    postal: '8001',
+    province: '',
+  });
+  assert.equal(missing.province, 'Choose a province');
+  const placed = placeOrder({
+    cart: [{ id: 'notebook', qty: 1 }],
+    orders: [],
+    fields: {
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      cellphone: '0821234567',
+      street: '1 Loop Street',
+      suburb: 'Gardens',
+      city: 'Kimberley',
+      postal: '8301',
+      promo: '',
+      province: 'Northern Cape',
+    },
+  });
+  assert.equal(placed.ok, true);
+  assert.equal(placed.order.province, 'Northern Cape');
+  assert.equal(placed.order.deliveryCents, 11000);
+  const csv = toCsv(placed.orders);
+  assert.equal(csv.split('\n')[0], 'order,date,name,email,cellphone,province,items,total,status,discount,vat');
+  assert.match(csv, /Northern Cape/);
+  const checkout = readFileSync(new URL('../site/checkout.html', import.meta.url), 'utf8');
+  assert.match(checkout, /id="province"/);
+  assert.match(checkout, /KwaZulu-Natal/);
 });
