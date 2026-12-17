@@ -35,6 +35,9 @@ import {
   setStock,
   changeStock,
   stockCsv,
+  bulkDiscountForLine,
+  bulkDiscountText,
+  payableAfterBulk,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -885,4 +888,79 @@ test('stock.html?owner=1 is a table of every product with + and −, a box 0 to 
   assert.match(page, />Low</);
   assert.match(page, /aria-label/);
   assert.match(page, /shop\.css/);
+});
+
+
+test('bulk discount is 5% for 5 to 9 of the same product and 10% for 10 or more, on that line only', () => {
+  const pack = productById('sticker-pack');
+  const four = quote([{ id: 'sticker-pack', qty: 4 }]);
+  assert.equal(four.lines[0].bulkPercent, 0);
+  assert.equal(four.lines[0].bulkDiscountCents, 0);
+  assert.equal(four.bulkDiscountCents, 0);
+  assert.equal(four.totalCents, four.lines[0].lineCents + four.deliveryCents);
+
+  const five = quote([{ id: 'sticker-pack', qty: 5 }]);
+  assert.equal(five.lines[0].lineCents, pack.priceCents * 5);
+  assert.equal(five.lines[0].bulkPercent, 5);
+  assert.equal(five.lines[0].bulkDiscountCents, 1225);
+  assert.equal(five.bulkDiscountCents, 1225);
+  assert.equal(bulkDiscountText(5, 1225), 'Bulk discount 5%: -R 12.25');
+
+  const nine = quote([{ id: 'sticker-pack', qty: 9 }]);
+  assert.equal(nine.lines[0].bulkPercent, 5);
+  assert.equal(nine.lines[0].bulkDiscountCents, 2205);
+
+  const ten = quote([{ id: 'sticker-pack', qty: 10 }]);
+  assert.equal(ten.lines[0].bulkPercent, 10);
+  assert.equal(ten.lines[0].bulkDiscountCents, 4900);
+  assert.equal(ten.bulkDiscountCents, 4900);
+
+  const mixed = quote([{ id: 'sticker-pack', qty: 4 }, { id: 'notebook', qty: 4 }]);
+  assert.equal(mixed.bulkDiscountCents, 0);
+  assert.equal(mixed.lines.every((line) => line.bulkPercent === 0), true);
+});
+
+test('a half cent of bulk discount rounds up to the next cent', () => {
+  assert.equal(bulkDiscountForLine(10, 5).bulkDiscountCents, 1);
+  assert.equal(bulkDiscountForLine(30, 5).bulkDiscountCents, 2);
+  assert.equal(bulkDiscountForLine(9, 5).bulkDiscountCents, 0);
+  assert.equal(bulkDiscountForLine(5, 10).bulkDiscountCents, 1);
+  assert.equal(bulkDiscountForLine(15, 10).bulkDiscountCents, 2);
+  assert.equal(bulkDiscountForLine(4, 10).bulkDiscountCents, 0);
+  assert.equal(bulkDiscountForLine(10, 4).bulkPercent, 0);
+  assert.equal(bulkDiscountForLine(10, 4).bulkDiscountCents, 0);
+});
+
+test('delivery is worked out after the bulk discount, and a voucher applies after it', () => {
+  const stillFree = payableAfterBulk('Gauteng', 52000, 2000, true);
+  assert.equal(stillFree.deliveryCents, 0);
+  const nowCharged = payableAfterBulk('Gauteng', 52000, 2500, true);
+  assert.equal(nowCharged.deliveryCents, 6000);
+  assert.equal(nowCharged.moneyGoodsCents, 49500);
+
+  const five = quote([{ id: 'sticker-pack', qty: 5 }], '', 0, Infinity, '', [], 'Gauteng');
+  const after = payableAfterBulk('Gauteng', five.moneyGoodsCents + five.bulkDiscountCents, five.bulkDiscountCents, true);
+  assert.equal(five.deliveryCents, after.deliveryCents);
+  assert.equal(five.moneyGoodsCents, after.moneyGoodsCents);
+
+  const vouchers = [{ code: 'GV-7K2M-9QXD', remainingCents: 100000, initialCents: 100000 }];
+  const priced = quote([{ id: 'sticker-pack', qty: 5 }], '', 0, Infinity, 'GV-7K2M-9QXD', vouchers, 'Gauteng');
+  assert.equal(priced.bulkDiscountCents, 1225);
+  assert.equal(priced.moneyGoodsCents, 22050);
+  assert.equal(priced.deliveryCents, 6000);
+  assert.equal(priced.voucherAppliedCents, 28050);
+  assert.equal(priced.totalCents, 0);
+
+  const bought = quote([{ id: 'voucher-100', qty: 5 }]);
+  assert.equal(bought.bulkDiscountCents, 0);
+  assert.equal(bought.totalCents, 50000);
+});
+
+test('the basket and checkout show the bulk discount under the line', () => {
+  const cart = readFileSync(new URL('../site/cart.html', import.meta.url), 'utf8');
+  const checkout = readFileSync(new URL('../site/checkout.html', import.meta.url), 'utf8');
+  assert.match(cart, /bulkDiscountText/);
+  assert.match(checkout, /bulkDiscountText/);
+  assert.equal(bulkDiscountText(5, 1250), 'Bulk discount 5%: -R 12.50');
+  assert.equal(bulkDiscountText(10, 4900), 'Bulk discount 10%: -R 49.00');
 });
