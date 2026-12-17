@@ -660,3 +660,7 @@ export function readJson(storage, key, fallback) {
 export function writeJson(storage, key, value) {
   storage.setItem(key, JSON.stringify(value));
 }
+
+export function shouldShowBackToTop(pageHeight, screenHeight) {
+  return Number(pageHeight) > Number(screenHeight);
+}
