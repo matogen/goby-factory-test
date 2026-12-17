@@ -66,6 +66,22 @@ test('search, category filter and sort work together', () => {
   assert.deepEqual(byName.map((product) => product.name), [...byName].map((product) => product.name).sort((a, b) => a.localeCompare(b)));
 });
 
+test('sort by rating puts the highest average first, no reviews last, and keeps equal averages in normal order', () => {
+  const ratingOf = (id) => ({ mug: 4.5, cap: 4.5, hoodie: 3 }[id] ?? null);
+  const sorted = filterProducts(PRODUCTS, { query: '', category: 'All', sort: 'rating', ratingOf });
+  const names = sorted.map((product) => product.name);
+  const cap = names.indexOf('Cap');
+  const mug = names.indexOf('Mug');
+  const hoodie = names.indexOf('Hoodie');
+  const tote = names.indexOf('Tote bag');
+  assert.ok(cap < mug, 'equal averages keep name order');
+  assert.equal(names[0], 'Cap');
+  assert.equal(names[1], 'Mug');
+  assert.equal(names[2], 'Hoodie');
+  assert.ok(hoodie < tote);
+  assert.ok(names.slice(3).includes('Notebook'));
+});
+
 test('initials stand in for a photo', () => {
   assert.equal(initials('Sticker pack'), 'SP');
   assert.equal(initials('Mug'), 'M');
@@ -246,6 +262,7 @@ test('shop pages are linked and say what the visitor needs to see', () => {
   assert.match(shop, /id="search"/);
   assert.match(shop, /id="category"/);
   assert.match(shop, /id="sort"/);
+  assert.match(shop, /Sort by rating/);
   assert.match(shop, /Matogen shop/);
   assert.match(shop, /Add to basket/);
   assert.match(cart, /Your cart is empty/);
@@ -419,8 +436,8 @@ test('product page has 1 to 5 stars and shop cards show the rating summary', () 
   assert.match(product, /id="product-rating"/);
   assert.match(product, /setRating/);
   assert.match(product, /RATINGS_KEY/);
-  assert.match(shop, /ratingSummary/);
-  assert.match(shop, /className = 'rating'/);
+  assert.match(shop, /averageRatingLine/);
+  assert.match(shop, /reviews-summary/);
 });
 
 test('loyalty earns one point for every full R 10.00 of goods after discounts, not delivery', () => {
