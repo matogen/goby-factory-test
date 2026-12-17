@@ -144,11 +144,17 @@ export function reviewsForProduct(reviews, productId) {
 }
 
 
+export function productAverage(reviews, productId) {
+  const list = reviewsForProduct(reviews, productId);
+  if (list.length === 0) return null;
+  const sum = list.reduce((total, review) => total + Number(review.stars), 0);
+  return sum / list.length;
+}
+
 export function averageRatingLine(reviews, productId) {
   const list = reviewsForProduct(reviews, productId);
   if (list.length === 0) return 'No reviews yet';
-  const sum = list.reduce((total, review) => total + Number(review.stars), 0);
-  const average = (sum / list.length).toFixed(1);
+  const average = productAverage(reviews, productId).toFixed(1);
   const word = list.length === 1 ? 'review' : 'reviews';
   return `${average} out of 5 (${list.length} ${word})`;
 }
