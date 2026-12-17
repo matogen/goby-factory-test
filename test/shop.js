@@ -260,6 +260,24 @@ export function toggleWishlist(list, id) {
   return next;
 }
 
+export function wishlistItems(list) {
+  const ids = Array.isArray(list) ? list : [];
+  return ids.map((id) => productById(id)).filter(Boolean);
+}
+
+export function wishlistCount(list) {
+  return wishlistItems(list).length;
+}
+
+export function removeFromWishlist(list, id) {
+  return (Array.isArray(list) ? list : []).filter((item) => item !== id);
+}
+
+export function wishlistNavText(count) {
+  const n = Math.max(0, Math.trunc(Number(count) || 0));
+  return `Wish list (${n})`;
+}
+
 export function roundHalfUp(amount, numerator, denominator) {
   const product = Math.trunc(amount) * numerator;
   return Math.floor((product + Math.floor(denominator / 2)) / denominator);

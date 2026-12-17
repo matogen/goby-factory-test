@@ -3,9 +3,10 @@ a { color: #8fbfa8; }
 button, .button { color: #12141a; background: #f5f7fa; font: inherit; font-size: 1rem; padding: 0.6rem 1rem; min-height: 44px; border: 0; border-radius: 4px; cursor: pointer; }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #8fbfa8; outline-offset: 2px; }
-header { display: flex; gap: 1rem; align-items: center; padding: 1rem; border-bottom: 1px solid #2a2e38; }
+header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 1rem; border-bottom: 1px solid #2a2e38; }
 header a { text-decoration: none; }
-.cart-link { margin-left: auto; display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; }
+.wishlist-link { margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; }
+.cart-link { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; }
 main { padding: 1rem; max-width: 64rem; }
 h1, h2 { color: #8fbfa8; }
 .controls { display: grid; gap: 0.75rem; margin-bottom: 1rem; }
