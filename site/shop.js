@@ -167,7 +167,7 @@ export function initials(name) {
     .join('');
 }
 
-export function filterProducts(products, { query = '', category = 'All', sort = 'name' } = {}) {
+export function filterProducts(products, { query = '', category = 'All', sort = 'name', ratingOf } = {}) {
   const needle = String(query).trim().toLowerCase();
   const matched = products.filter((product) => {
     const categoryOk = !category || category === 'All' || product.category === category;
@@ -175,9 +175,22 @@ export function filterProducts(products, { query = '', category = 'All', sort = 
     return categoryOk && nameOk;
   });
   const sorted = [...matched];
+  sorted.sort((a, b) => a.name.localeCompare(b.name));
   if (sort === 'price-asc') sorted.sort((a, b) => a.priceCents - b.priceCents || a.name.localeCompare(b.name));
   else if (sort === 'price-desc') sorted.sort((a, b) => b.priceCents - a.priceCents || a.name.localeCompare(b.name));
-  else sorted.sort((a, b) => a.name.localeCompare(b.name));
+  else if (sort === 'rating') {
+    sorted.sort((a, b) => {
+      const av = typeof ratingOf === 'function' ? ratingOf(a.id) : null;
+      const bv = typeof ratingOf === 'function' ? ratingOf(b.id) : null;
+      const aHas = typeof av === 'number' && Number.isFinite(av);
+      const bHas = typeof bv === 'number' && Number.isFinite(bv);
+      if (aHas && !bHas) return -1;
+      if (!aHas && bHas) return 1;
+      if (!aHas && !bHas) return 0;
+      if (bv !== av) return bv - av;
+      return 0;
+    });
+  }
   return sorted;
 }
 
