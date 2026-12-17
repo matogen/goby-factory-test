@@ -32,6 +32,7 @@
         <div class="stars" id="product-stars" role="group" aria-label="Rate this product"></div>
         <p id="product-stock" class="muted" aria-live="polite"></p>
         <button type="button" id="add-to-basket">Add to basket</button>
+        <button type="button" id="save-for-later" class="save-for-later"><span class="heart" aria-hidden="true">♡</span> Save for later</button>
         <section id="read-reviews" aria-labelledby="read-reviews-heading">
           <h2 id="read-reviews-heading">Reviews</h2>
           <p id="reviews-average"></p>
@@ -90,7 +91,7 @@
         cartCount,
         readJson,
         writeJson,
-        CART_KEY,
+        CART_KEY, WISHLIST_KEY, toggleWishlist, isOnWishlist,
         RATINGS_KEY,
         setRating,
         ratingFor,
@@ -189,6 +190,18 @@
             paintCount();
           });
         }
+        const saveButton = document.getElementById('save-for-later');
+        function paintSave() {
+          const saved = isOnWishlist(readJson(localStorage, WISHLIST_KEY, []), product.id);
+          saveButton.classList.toggle('saved', saved);
+          saveButton.setAttribute('aria-pressed', saved ? 'true' : 'false');
+          saveButton.querySelector('.heart').textContent = saved ? '♥' : '♡';
+        }
+        saveButton.addEventListener('click', () => {
+          writeJson(localStorage, WISHLIST_KEY, toggleWishlist(readJson(localStorage, WISHLIST_KEY, []), product.id));
+          paintSave();
+        });
+        paintSave();
         const reviewForm = document.getElementById('review-form');
         const reviewName = document.getElementById('review-name');
         const reviewText = document.getElementById('review-text');
