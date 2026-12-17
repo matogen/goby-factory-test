@@ -31,6 +31,21 @@
         <div class="stars" id="product-stars" role="group" aria-label="Rate this product"></div>
         <p id="product-stock" class="muted" aria-live="polite"></p>
         <button type="button" id="add-to-basket">Add to basket</button>
+        <section id="read-reviews" aria-labelledby="read-reviews-heading">
+          <h2 id="read-reviews-heading">Reviews</h2>
+          <p id="reviews-average"></p>
+          <p id="reviews-empty">No reviews yet</p>
+          <div>
+            <label for="review-sort">Sort</label>
+            <select id="review-sort">
+              <option value="newest">Newest</option>
+              <option value="highest">Highest rating</option>
+              <option value="lowest">Lowest rating</option>
+            </select>
+          </div>
+          <ul id="review-list"></ul>
+          <button type="button" id="review-more">Show more</button>
+        </section>
         <section id="write-review" aria-labelledby="write-review-heading">
           <h2 id="write-review-heading">Write a review</h2>
           <form id="review-form">
@@ -42,7 +57,7 @@
             <div class="field">
               <label for="review-text">Your review</label>
               <textarea id="review-text" name="text" rows="5" aria-required="true" aria-describedby="review-left review-text-error"></textarea>
-              <p id="review-left" class="hint" aria-live="polite">500 characters left</p>
+              <p id="review-left" class="hint" aria-live="polite">300 characters left</p>
               <p id="review-text-error" class="error" role="alert"></p>
             </div>
             <fieldset id="review-stars">
@@ -60,21 +75,6 @@
               <button type="button" id="review-delete" hidden>Delete my review</button>
             </div>
           </form>
-        </section>
-        <section id="read-reviews" aria-labelledby="read-reviews-heading">
-          <h2 id="read-reviews-heading">Reviews</h2>
-          <p id="reviews-average"></p>
-          <p id="reviews-empty">No reviews yet</p>
-          <div>
-            <label for="review-sort">Sort</label>
-            <select id="review-sort">
-              <option value="newest">Newest</option>
-              <option value="highest">Highest rating</option>
-              <option value="lowest">Lowest rating</option>
-            </select>
-          </div>
-          <ul id="review-list"></ul>
-          <button type="button" id="review-more">Show more</button>
         </section>
         <p><a href="shop.html">Back to the shop</a></p>
       </article>
@@ -165,6 +165,8 @@
               writeJson(localStorage, RATINGS_KEY, setRating(readJson(localStorage, RATINGS_KEY, {}), product.id, n));
               const reviews = applyRating(loadReviews(localStorage), product.id, n);
               saveReviews(localStorage, reviews);
+              const radio = reviewForm.querySelector(`input[name="stars"][value="${n}"]`);
+              if (radio) radio.checked = true;
               paintRating();
               paintReview();
               paintReviewList();
@@ -254,17 +256,15 @@
         }
 
         function paintReview() {
-          const mine = reviewFor(loadReviews(localStorage), product.id);
-          const rated = ratingFor(readJson(localStorage, RATINGS_KEY, {}), product.id);
-          reviewStars.hidden = Boolean(rated);
+          const mine = reviewFor(loadReviews(localStorage), product.id, reviewName.value);
+          reviewStars.hidden = false;
           reviewDelete.hidden = !mine;
           reviewSubmit.textContent = mine ? 'Update review' : 'Save review';
-          if (mine && document.activeElement !== reviewName && document.activeElement !== reviewText) {
-            reviewName.value = mine.name;
-            reviewText.value = mine.text;
-            reviewLeft.textContent = charactersLeft(mine.text);
+          const stars = mine?.stars || ratingFor(readJson(localStorage, RATINGS_KEY, {}), product.id);
+          if (stars && !reviewForm.querySelector('input[name="stars"]:checked')) {
+            const radio = reviewForm.querySelector(`input[name="stars"][value="${stars}"]`);
+            if (radio) radio.checked = true;
           }
-          if (!mine && reviewSaved.textContent === 'Your review is saved on this browser.') reviewSaved.textContent = '';
         }
 
         reviewText.addEventListener('input', () => {
@@ -300,7 +300,7 @@
         });
 
         reviewDelete.addEventListener('click', () => {
-          saveReviews(localStorage, deleteReview(loadReviews(localStorage), product.id));
+          saveReviews(localStorage, deleteReview(loadReviews(localStorage), product.id, reviewName.value));
           reviewForm.reset();
           reviewLeft.textContent = charactersLeft('');
           showFieldError(reviewName, reviewNameError, '');
