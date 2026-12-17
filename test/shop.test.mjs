@@ -42,6 +42,10 @@ import {
   WISHLIST_KEY,
   isOnWishlist,
   toggleWishlist,
+  wishlistCount,
+  wishlistItems,
+  removeFromWishlist,
+  wishlistNavText,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -1043,4 +1047,37 @@ test('save for later ignores an unknown product and keeps other saved products',
   list = toggleWishlist(list, 'cap');
   list = toggleWishlist(list, 'hoodie');
   assert.deepEqual(list, ['cap']);
+});
+
+test('the wish list count is the number of saved products', () => {
+  assert.equal(wishlistCount([]), 0);
+  assert.equal(wishlistCount(['mug', 'cap']), 2);
+  assert.equal(wishlistCount(['mug', 'not-a-product', 'hoodie']), 2);
+  assert.equal(wishlistNavText(0), 'Wish list (0)');
+  assert.equal(wishlistNavText(3), 'Wish list (3)');
+  assert.deepEqual(wishlistItems(['mug', 'missing', 'cap']).map((item) => item.id), ['mug', 'cap']);
+  assert.deepEqual(removeFromWishlist(['mug', 'cap'], 'mug'), ['cap']);
+});
+
+test('the wish list page lists saved products and is empty when there is nothing', () => {
+  const page = readFileSync(new URL('../site/wishlist.html', import.meta.url), 'utf8');
+  assert.match(page, /Your wish list is empty/);
+  assert.match(page, /Add to basket/);
+  assert.match(page, /Remove/);
+  assert.match(page, /viewport/);
+  assert.match(page, /wishlistCount/);
+});
+
+test('every shop page has a Wish list (N) link next to the basket', () => {
+  const files = ['shop.html', 'product.html', 'cart.html', 'checkout.html', 'orders.html', 'stock.html', 'reviews.html', 'wishlist.html'];
+  for (const name of files) {
+    const page = readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
+    assert.match(page, /id="wishlist-link"/);
+    assert.match(page, /href="wishlist\.html"/);
+    assert.match(page, /Wish list \(0\)/);
+    assert.match(page, /id="cart-link"/);
+    const wish = page.indexOf('id="wishlist-link"');
+    const cart = page.indexOf('id="cart-link"');
+    assert.ok(wish !== -1 && cart !== -1 && wish < cart, name);
+  }
 });
