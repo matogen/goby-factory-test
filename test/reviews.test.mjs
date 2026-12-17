@@ -22,6 +22,7 @@ import {
   setReviewHidden,
   reviewsToCsv,
   reviewProductName,
+  averageRatingLine,
 } from '../site/reviews.js';
 import { ratingFor } from '../site/shop.js';
 
@@ -270,4 +271,29 @@ test('reviews.html is the owner table with a product filter, Hide and Download C
   assert.match(page, /<th[^>]*>Stars</);
   assert.match(page, /<th[^>]*>Date</);
   assert.match(page, /<th[^>]*>Text</);
+});
+
+test('average rating is one decimal with the review count, or No reviews yet', () => {
+  assert.equal(averageRatingLine([], 'mug'), 'No reviews yet');
+  const list = [
+    sample('a', 'mug', 4, '2026-12-01T00:00:00.000Z'),
+    sample('b', 'mug', 5, '2026-12-02T00:00:00.000Z'),
+    sample('c', 'mug', 4, '2026-12-03T00:00:00.000Z'),
+    sample('d', 'tote', 1, '2026-12-04T00:00:00.000Z'),
+    sample('e', 'mug', 5, '2026-12-05T00:00:00.000Z', { hidden: true }),
+  ];
+  assert.equal(averageRatingLine(list, 'mug'), '4.3 out of 5 (3 reviews)');
+  assert.equal(averageRatingLine([sample('f', 'mug', 5, '2026-12-06T00:00:00.000Z')], 'mug'), '5.0 out of 5 (1 review)');
+});
+
+test('product page Reviews section shows name, stars, comment and the average', () => {
+  const page = readFileSync(new URL('../site/product.html', import.meta.url), 'utf8');
+  assert.match(page, /id="read-reviews"/);
+  assert.match(page, /id="read-reviews-heading">Reviews</);
+  assert.match(page, /id="reviews-average"/);
+  assert.match(page, /id="reviews-empty"/);
+  assert.match(page, /No reviews yet/);
+  assert.match(page, /averageRatingLine/);
+  assert.match(page, /review-name/);
+  assert.match(page, /className = 'review-comment'|class="review-comment"/);
 });
