@@ -149,3 +149,8 @@ test('help page shows contact line under the heading', () => {
   const helpPage = readFileSync(new URL('../site/help.html', import.meta.url), 'utf8');
   assert.match(helpPage, /Can't find it\? Email us at help@example\.com/);
 });
+
+test('help page says we answer within one working day under the heading', () => {
+  const helpPage = readFileSync(new URL('../site/help.html', import.meta.url), 'utf8');
+  assert.match(helpPage, /We usually answer within one working day/);
+});
