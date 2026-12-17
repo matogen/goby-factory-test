@@ -13,11 +13,14 @@
       <a href="shop.html">Shop</a>
       <a href="help.html">Help</a>
             <span id="open-status"><span data-open-dot aria-hidden="true"></span><span data-open-text>Closed · opens today at 8:00</span></span>
+      <span class="shop-nav-end">
+      <a href="wishlist.html" id="wishlist-link" class="wishlist-link">Wish list (0)</a>
       <a class="cart-link" href="cart.html" id="cart-link">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.2 6l.4 2h12.7l-1.5 7H8.1L6.2 6zM5.2 4H2V2h4l1.2 6H20l2-8H5.2z"/></svg>
         <span id="cart-count">0</span>
         <span class="visually-hidden">items in cart</span>
       </a>
+      </span>
         </header>
     <main>
       <p id="missing-product" hidden>We could not find that product. <a href="shop.html">Back to the shop</a></p>
@@ -91,7 +94,7 @@
         cartCount,
         readJson,
         writeJson,
-        CART_KEY, WISHLIST_KEY, toggleWishlist, isOnWishlist,
+        CART_KEY, WISHLIST_KEY, toggleWishlist, isOnWishlist, wishlistCount, wishlistNavText,
         RATINGS_KEY,
         setRating,
         ratingFor,
@@ -130,6 +133,8 @@
         const n = cartCount(readJson(localStorage, CART_KEY, []));
         count.textContent = String(n);
         cartLink.setAttribute('aria-label', `Cart, ${n} items`);
+        const w = wishlistCount(readJson(localStorage, WISHLIST_KEY, []));
+        document.getElementById('wishlist-link').textContent = wishlistNavText(w);
       }
 
       if (!product) {
@@ -200,6 +205,7 @@
         saveButton.addEventListener('click', () => {
           writeJson(localStorage, WISHLIST_KEY, toggleWishlist(readJson(localStorage, WISHLIST_KEY, []), product.id));
           paintSave();
+          paintCount();
         });
         paintSave();
         const reviewForm = document.getElementById('review-form');
