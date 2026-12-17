@@ -38,6 +38,7 @@ import {
   bulkDiscountForLine,
   bulkDiscountText,
   payableAfterBulk,
+  shouldShowBackToTop,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -980,4 +981,21 @@ test('the basket and checkout show the bulk discount under the line', () => {
   assert.match(checkout, /bulkDiscountText/);
   assert.equal(bulkDiscountText(5, 1250), 'Bulk discount 5%: -R 12.50');
   assert.equal(bulkDiscountText(10, 4900), 'Bulk discount 10%: -R 49.00');
+});
+
+test('Back to top is only shown when the page is longer than the screen', () => {
+  assert.equal(shouldShowBackToTop(900, 800), true);
+  assert.equal(shouldShowBackToTop(800, 800), false);
+  assert.equal(shouldShowBackToTop(700, 800), false);
+});
+
+test('the shop page has a Back to top link above the footer that scrolls to the top', () => {
+  const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  const mainClose = page.indexOf('</main>');
+  const footer = page.indexOf('<footer');
+  const link = page.indexOf('Back to top');
+  assert.ok(mainClose !== -1 && footer !== -1 && link !== -1);
+  assert.ok(link > mainClose && link < footer);
+  assert.match(page, /shouldShowBackToTop/);
+  assert.match(page, /id=["']top["']|#top/);
 });
