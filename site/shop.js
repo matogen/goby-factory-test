@@ -8,8 +8,7 @@ export const ORDERS_KEY = 'goby-shop-orders';
 export const POINTS_KEY = 'goby-shop-points';
 export const VOUCHERS_KEY = 'goby-shop-vouchers';
 export const DELIVERY_CENTS = 6000;
-export const FREE_DELIVERY_FROM_CENTS = 50000;
-export const FAR_FREE_DELIVERY_FROM_CENTS = 75000;
+export const FREE_DELIVERY_FROM_CENTS = 75000;
 export const PROVINCES = [
   'Eastern Cape',
   'Free State',
@@ -28,7 +27,6 @@ const DELIVERY_BY_PROVINCE = {
   'KwaZulu-Natal': 8500,
   'Free State': 8500,
 };
-const LATER_FREE_PROVINCES = new Set(['Northern Cape', 'Limpopo']);
 export const PROMO_CODE = 'GOBY10';
 export const CENTS_PER_POINT_EARN = 1000;
 export const CENTS_PER_POINT_SPEND = 50;
@@ -279,6 +277,8 @@ export function payableAfterBulk(province, moneyGoodsCents, bulkDiscountCents, h
     moneyGoodsCents: moneyGoods,
     province: delivery.province,
     deliveryCents: delivery.deliveryCents,
+    freeDelivery: delivery.freeDelivery,
+    freeDeliveryShortfallCents: delivery.freeDeliveryShortfallCents,
     vatCents: roundHalfUp(moneyGoods, 15, 115),
     totalCents: moneyGoods + delivery.deliveryCents,
     pointsEarned: pointsFromMoneyGoods(moneyGoods),
@@ -303,11 +303,27 @@ export function normalizeProvince(province) {
 export function deliveryFor(province, amountCents, hasGoods) {
   const name = normalizeProvince(province);
   const amount = Math.max(0, Math.trunc(Number(amountCents) || 0));
-  if (!hasGoods || amount <= 0) return { deliveryCents: 0, province: name };
-  const threshold = LATER_FREE_PROVINCES.has(name) ? FAR_FREE_DELIVERY_FROM_CENTS : FREE_DELIVERY_FROM_CENTS;
-  if (amount >= threshold) return { deliveryCents: 0, province: name };
+  if (!hasGoods) {
+    return { deliveryCents: 0, province: name, freeDelivery: false, freeDeliveryShortfallCents: 0 };
+  }
+  if (amount >= FREE_DELIVERY_FROM_CENTS) {
+    return { deliveryCents: 0, province: name, freeDelivery: true, freeDeliveryShortfallCents: 0 };
+  }
   const rate = name ? (DELIVERY_BY_PROVINCE[name] ?? 11000) : DELIVERY_CENTS;
-  return { deliveryCents: rate, province: name };
+  return {
+    deliveryCents: rate,
+    province: name,
+    freeDelivery: false,
+    freeDeliveryShortfallCents: FREE_DELIVERY_FROM_CENTS - amount,
+  };
+}
+
+export function freeDeliveryPrompt(cents) {
+  const abs = Math.max(0, Math.trunc(Number(cents) || 0));
+  const whole = Math.floor(abs / 100);
+  const frac = String(abs % 100).padStart(2, '0');
+  const grouped = String(whole).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `Add R${grouped}.${frac} more for free delivery`;
 }
 
 export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '', spendPoints = 0, pointsBalance = Infinity, province = '' } = {}) {
@@ -358,6 +374,8 @@ export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '', s
     moneyGoodsCents,
     province: delivery.province,
     deliveryCents: delivery.deliveryCents,
+    freeDelivery: delivery.freeDelivery,
+    freeDeliveryShortfallCents: delivery.freeDeliveryShortfallCents,
     vatCents,
     totalCents,
     promoError,
@@ -380,8 +398,15 @@ export function totalsText(priced, { pointsBalance } = {}) {
   if (priced.pointsDiscountCents > 0) {
     rows.push(`Points ${formatMoney(priced.pointsDiscountCents)}`);
   }
-  const place = priced.province ? ` ${priced.province}` : '';
-  rows.push(`Delivery${place} ${formatMoney(priced.deliveryCents)}`);
+  if (priced.freeDelivery) {
+    rows.push('Delivery: Free');
+  } else {
+    const place = priced.province ? ` ${priced.province}` : '';
+    rows.push(`Delivery${place} ${formatMoney(priced.deliveryCents)}`);
+    if (priced.freeDeliveryShortfallCents > 0) {
+      rows.push(freeDeliveryPrompt(priced.freeDeliveryShortfallCents));
+    }
+  }
   if (priced.voucherAppliedCents > 0) {
     rows.push(`Voucher ${priced.voucherCode} off ${formatMoney(priced.voucherAppliedCents)}`);
   }
@@ -409,6 +434,14 @@ export function normalizeVoucherCode(code) {
 export function makeVoucherCode(random = Math.random) {
   const block = () => Array.from({ length: 4 }, () => CODE_ALPHABET[Math.floor(random() * CODE_ALPHABET.length)]).join('');
   return `GV-${block()}-${block()}`;
+}
+
+function voucherCoverCents(code, vouchers) {
+  const key = normalizeVoucherCode(code);
+  if (!key) return 0;
+  const found = (vouchers || []).find((item) => item.code === key);
+  if (!found) return 0;
+  return Math.max(0, Math.trunc(Number(found.remainingCents) || 0));
 }
 
 export function applyVoucher(totalCents, code, vouchers) {
@@ -480,12 +513,19 @@ export function quote(cart, promo = '', spendPoints = 0, pointsBalance = Infinit
       totalCents: priced.totalCents,
       pointsEarned: priced.pointsEarned,
     };
-  const beforeVoucher = afterBulk.totalCents + voucherPurchaseCents;
+  const cover = voucherCoverCents(voucherCode, vouchers);
+  const qualifying = Math.max(0, afterBulk.moneyGoodsCents - Math.min(afterBulk.moneyGoodsCents, cover));
+  const delivery = deliveryFor(afterBulk.province, qualifying, priced.goodsCents > 0);
+  const beforeVoucher = afterBulk.moneyGoodsCents + delivery.deliveryCents + voucherPurchaseCents;
   const voucher = applyVoucher(beforeVoucher, voucherCode, vouchers);
   return {
     lines,
     ...priced,
     ...afterBulk,
+    province: delivery.province,
+    deliveryCents: delivery.deliveryCents,
+    freeDelivery: delivery.freeDelivery,
+    freeDeliveryShortfallCents: delivery.freeDeliveryShortfallCents,
     bulkDiscountCents,
     subtotalCents: goodsCents + voucherPurchaseCents,
     voucherPurchaseCents,
@@ -563,6 +603,8 @@ export function placeOrder({ cart, orders, fields, pointsBalance = 0, vouchers =
     discountCents: priced.discountCents,
     goodsCents: priced.goodsCents,
     deliveryCents: priced.deliveryCents,
+    freeDelivery: priced.freeDelivery,
+    freeDeliveryShortfallCents: priced.freeDeliveryShortfallCents,
     vatCents: priced.vatCents,
     totalCents: priced.totalCents,
     pointsSpent: priced.pointsSpent,

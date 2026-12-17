@@ -104,17 +104,17 @@ test('cart quantity, line total and item count stay exact', () => {
   assert.equal(cartCount(cart), 0);
 });
 
-test('delivery is R 60.00 and free from R 500.00, and GOBY10 takes 10% off the subtotal', () => {
+test('delivery is R 60.00 below R 750.00, and GOBY10 takes 10% off the subtotal', () => {
   const small = quote([{ id: 'notebook', qty: 1 }], 'GOBY10');
   assert.equal(small.subtotalCents, 8900);
   assert.equal(small.discountCents, 890);
   assert.equal(small.deliveryCents, 6000);
   assert.equal(small.totalCents, 8900 - 890 + 6000);
   assert.equal(small.promoApplied, true);
-  const free = quote([{ id: 'hoodie', qty: 1 }], '');
-  assert.equal(free.subtotalCents, 54900);
-  assert.equal(free.deliveryCents, 0);
-  assert.equal(free.totalCents, 54900);
+  const hoodie = quote([{ id: 'hoodie', qty: 1 }], '');
+  assert.equal(hoodie.subtotalCents, 54900);
+  assert.equal(hoodie.deliveryCents, 6000);
+  assert.equal(hoodie.totalCents, 54900 + 6000);
 });
 
 test('any other promo code is not valid, and a blank code is fine', () => {
@@ -327,18 +327,20 @@ test('a half cent rounds up, and the promo is 10% of what is left after the volu
   assert.equal(justUnder.deliveryCents, 6000);
   const exact = priceBreakdown({ subtotalCents: 55556, itemCount: 10, promo: '' });
   assert.equal(exact.goodsCents, 50000);
-  assert.equal(exact.deliveryCents, 0);
+  assert.equal(exact.deliveryCents, 6000);
 });
 
-test('delivery is judged after both discounts, including R 499.99 and R 500.00', () => {
-  const under = priceBreakdown({ subtotalCents: 49999, itemCount: 1, promo: '' });
+test('delivery is judged after both discounts, including R 749.99 and R 750.00', () => {
+  const under = priceBreakdown({ subtotalCents: 74999, itemCount: 1, promo: '' });
   assert.equal(under.deliveryCents, 6000);
-  assert.equal(under.totalCents, 49999 + 6000);
-  const free = priceBreakdown({ subtotalCents: 50000, itemCount: 1, promo: '' });
+  assert.equal(under.totalCents, 74999 + 6000);
+  assert.ok(totalsText(under).includes('Add R0.01 more for free delivery'));
+  const free = priceBreakdown({ subtotalCents: 75000, itemCount: 1, promo: '' });
   assert.equal(free.deliveryCents, 0);
-  assert.equal(free.totalCents, 50000);
-  const dropped = priceBreakdown({ subtotalCents: 55555, itemCount: 10, promo: 'GOBY10' });
-  assert.equal(dropped.goodsCents < 50000, true);
+  assert.equal(free.totalCents, 75000);
+  assert.ok(totalsText(free).includes('Delivery: Free'));
+  const dropped = priceBreakdown({ subtotalCents: 80000, itemCount: 10, promo: 'GOBY10' });
+  assert.equal(dropped.goodsCents < 75000, true);
   assert.equal(dropped.deliveryCents, 6000);
 });
 
@@ -700,7 +702,7 @@ test('shop and product pages show stock and a sold-out button', () => {
   assert.match(page, /Sold out/);
 });
 
-test('delivery follows the province, free delivery starts later in the Northern Cape and Limpopo, and vouchers alone have none', () => {
+test('delivery follows the province, free delivery is R 750.00 in every region, and vouchers alone have none', () => {
   const gauteng = quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Gauteng');
   assert.equal(gauteng.deliveryCents, 6000);
   assert.equal(gauteng.province, 'Gauteng');
@@ -713,14 +715,17 @@ test('delivery follows the province, free delivery starts later in the Northern 
   assert.equal(quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Free State').deliveryCents, 8500);
   assert.equal(quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Eastern Cape').deliveryCents, 11000);
   assert.equal(quote([{ id: 'notebook', qty: 1 }], '', 0, Infinity, '', [], 'Mpumalanga').deliveryCents, 11000);
-  const free = quote([{ id: 'hoodie', qty: 1 }], '', 0, Infinity, '', [], 'Eastern Cape');
-  assert.equal(free.goodsCents, 54900);
+  const underRegion = quote([{ id: 'hoodie', qty: 1 }], '', 0, Infinity, '', [], 'Eastern Cape');
+  assert.equal(underRegion.goodsCents, 54900);
+  assert.equal(underRegion.deliveryCents, 11000);
+  const free = priceBreakdown({ subtotalCents: 75000, itemCount: 1, province: 'Eastern Cape' });
   assert.equal(free.deliveryCents, 0);
-  assert.ok(totalsText(free).some((line) => line === 'Delivery Eastern Cape R 0.00'));
-  const afterPoints = priceBreakdown({ subtotalCents: 50000, itemCount: 1, spendPoints: 1, province: 'Gauteng' });
-  assert.equal(afterPoints.moneyGoodsCents, 49950);
+  assert.ok(totalsText(free).includes('Delivery: Free'));
+  const afterPoints = priceBreakdown({ subtotalCents: 75000, itemCount: 1, spendPoints: 1, province: 'Gauteng' });
+  assert.equal(afterPoints.moneyGoodsCents, 74950);
   assert.equal(afterPoints.deliveryCents, 6000);
-  assert.equal(priceBreakdown({ subtotalCents: 50000, itemCount: 1, province: 'Western Cape' }).deliveryCents, 0);
+  assert.equal(priceBreakdown({ subtotalCents: 75000, itemCount: 1, province: 'Western Cape' }).deliveryCents, 0);
+  assert.equal(priceBreakdown({ subtotalCents: 74999, itemCount: 1, province: 'Western Cape' }).deliveryCents, 8500);
   const northernUnder = priceBreakdown({ subtotalCents: 74999, itemCount: 1, province: 'Northern Cape' });
   assert.equal(northernUnder.deliveryCents, 11000);
   const northernFree = priceBreakdown({ subtotalCents: 75000, itemCount: 1, province: 'Northern Cape' });
@@ -950,11 +955,11 @@ test('a half cent of bulk discount rounds up to the next cent', () => {
 });
 
 test('delivery is worked out after the bulk discount, and a voucher applies after it', () => {
-  const stillFree = payableAfterBulk('Gauteng', 52000, 2000, true);
+  const stillFree = payableAfterBulk('Gauteng', 77000, 2000, true);
   assert.equal(stillFree.deliveryCents, 0);
-  const nowCharged = payableAfterBulk('Gauteng', 52000, 2500, true);
+  const nowCharged = payableAfterBulk('Gauteng', 77000, 2500, true);
   assert.equal(nowCharged.deliveryCents, 6000);
-  assert.equal(nowCharged.moneyGoodsCents, 49500);
+  assert.equal(nowCharged.moneyGoodsCents, 74500);
 
   const five = quote([{ id: 'sticker-pack', qty: 5 }], '', 0, Infinity, '', [], 'Gauteng');
   const after = payableAfterBulk('Gauteng', five.moneyGoodsCents + five.bulkDiscountCents, five.bulkDiscountCents, true);
@@ -972,6 +977,24 @@ test('delivery is worked out after the bulk discount, and a voucher applies afte
   const bought = quote([{ id: 'voucher-100', qty: 5 }]);
   assert.equal(bought.bulkDiscountCents, 0);
   assert.equal(bought.totalCents, 50000);
+});
+
+test('an order that drops under R 750.00 once a voucher is applied pays for delivery', () => {
+  const cart = [{ id: 'hoodie', qty: 1 }, { id: 'cap', qty: 1 }, { id: 'notebook', qty: 1 }];
+  const before = quote(cart, '', 0, Infinity, '', [], 'Limpopo');
+  assert.equal(before.moneyGoodsCents, 83700);
+  assert.equal(before.deliveryCents, 0);
+  assert.ok(totalsText(before).includes('Delivery: Free'));
+  const vouchers = [{ code: 'GV-DROP-7500', remainingCents: 8701, initialCents: 8701 }];
+  const dropped = quote(cart, '', 0, Infinity, 'GV-DROP-7500', vouchers, 'Limpopo');
+  assert.equal(dropped.moneyGoodsCents, 83700);
+  assert.equal(dropped.voucherAppliedCents, 8701);
+  assert.equal(dropped.deliveryCents, 11000);
+  assert.ok(totalsText(dropped).includes('Add R0.01 more for free delivery'));
+  const example = priceBreakdown({ subtotalCents: 62950, itemCount: 1, province: 'Gauteng' });
+  assert.equal(example.freeDeliveryShortfallCents, 12050);
+  assert.ok(totalsText(example).includes('Add R120.50 more for free delivery'));
+  assert.ok(totalsText(example).includes('Delivery Gauteng R 60.00'));
 });
 
 test('the basket and checkout show the bulk discount under the line', () => {
