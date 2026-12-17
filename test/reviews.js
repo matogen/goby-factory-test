@@ -129,6 +129,16 @@ export function reviewsForProduct(reviews, productId) {
   ));
 }
 
+
+export function averageRatingLine(reviews, productId) {
+  const list = reviewsForProduct(reviews, productId);
+  if (list.length === 0) return 'No reviews yet';
+  const sum = list.reduce((total, review) => total + Number(review.stars), 0);
+  const average = (sum / list.length).toFixed(1);
+  const word = list.length === 1 ? 'review' : 'reviews';
+  return `${average} out of 5 (${list.length} ${word})`;
+}
+
 export function sortReviews(reviews, sort) {
   const list = Array.isArray(reviews) ? [...reviews] : [];
   if (sort === 'highest') {
