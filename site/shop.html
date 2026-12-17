@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="shop.css" />
     <style>.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }</style>
   </head>
-  <body>
+  <body id="top">
     <header>
       <a href="index.html">Home</a>
       <a href="shop.html">Shop</a>
@@ -51,9 +51,10 @@
       <p id="empty-results" hidden>No products match.</p>
       <div id="products" class="grid"></div>
     </main>
+    <p id="back-to-top" hidden><a href="#top">Back to top</a></p>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a><p>Open Monday to Friday, 8:00 to 17:00</p></footer>
     <script type="module">
-      import { PRODUCTS, VOUCHER_PRODUCTS, filterProducts, formatMoney, initials, addToCart, cartCount, readJson, writeJson, CART_KEY, stockFor, stockStatus, loadStock } from './shop.js';
+      import { PRODUCTS, VOUCHER_PRODUCTS, filterProducts, formatMoney, initials, addToCart, cartCount, readJson, writeJson, CART_KEY, stockFor, stockStatus, loadStock, shouldShowBackToTop } from './shop.js';
       import { averageRatingLine, loadReviews, productAverage } from './reviews.js';
       const colours = ['#8fbfa8', '#e7b3a8', '#f0d59a', '#9bb7d4', '#c5cad3', '#b7d4a8', '#d4b8e0', '#f5c7a1'];
       const list = document.getElementById('products');
@@ -117,10 +118,17 @@
           card.append(link, description, price, reviewsLine, stockLine, button);
           list.append(card);
         }
+        paintBackToTop();
+      }
+      const backToTop = document.getElementById('back-to-top');
+      function paintBackToTop() {
+        backToTop.hidden = !shouldShowBackToTop(document.documentElement.scrollHeight, window.innerHeight);
       }
       for (const id of ['search', 'category', 'sort']) document.getElementById(id).addEventListener('input', paint);
       paint();
       paintCount();
+      paintBackToTop();
+      window.addEventListener('resize', paintBackToTop);
     </script>
       <script type="module" src="hours.js"></script>
   </body>
