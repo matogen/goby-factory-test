@@ -2,8 +2,8 @@ import { dateLine } from './greeting.js';
 import { productById, ratingFor, setRating } from './shop.js';
 
 export const NAME_LIMIT = 40;
-export const REVIEW_MIN = 20;
-export const REVIEW_MAX = 500;
+export const REVIEW_MIN = 10;
+export const REVIEW_MAX = 300;
 export const REVIEWS_KEY = 'goby-shop-reviews';
 
 export function charactersLeft(text) {
@@ -24,10 +24,10 @@ export function reviewNameError(name) {
 
 export function reviewTextError(text) {
   const raw = typeof text === 'string' ? text : '';
-  if (raw.length > REVIEW_MAX) return 'Your review must be 500 characters or fewer.';
+  if (raw.length > REVIEW_MAX) return 'Your review must be 300 characters or fewer.';
   const trimmed = raw.trim();
   if (!trimmed) return 'Please write your review.';
-  if (trimmed.length < REVIEW_MIN) return 'Your review must be at least 20 characters.';
+  if (trimmed.length < REVIEW_MIN) return 'Your review must be at least 10 characters.';
   return '';
 }
 
@@ -37,8 +37,17 @@ export function reviewStarsError(stars) {
   return '';
 }
 
-export function reviewFor(reviews, productId) {
-  const found = (Array.isArray(reviews) ? reviews : []).find((review) => review?.productId === productId);
+export function nameKey(name) {
+  return String(name ?? '').trim().toLowerCase();
+}
+
+export function reviewFor(reviews, productId, name) {
+  const list = Array.isArray(reviews) ? reviews : [];
+  if (name !== undefined) {
+    const key = nameKey(name);
+    return list.find((review) => review?.productId === productId && nameKey(review.name) === key) || null;
+  }
+  const found = list.find((review) => review?.productId === productId);
   return found || null;
 }
 
@@ -49,34 +58,39 @@ export function reviewDate(writtenAt, date) {
 export function saveReview(reviews, input, ratings = {}) {
   const list = Array.isArray(reviews) ? reviews : [];
   const productId = input?.productId;
-  const previous = reviewFor(list, productId);
-  const alreadyRated = ratingFor(ratings, productId);
-  const stars = alreadyRated || previous?.stars || null;
+  const previous = reviewFor(list, productId, input?.name);
+  const fromForm = reviewStarsError(input?.stars) ? null : Number(input.stars);
+  const chosen = fromForm || ratingFor(ratings, productId);
   const errors = {
     name: reviewNameError(input?.name),
     text: reviewTextError(input?.text),
-    stars: stars ? '' : reviewStarsError(input?.stars),
+    stars: chosen ? '' : reviewStarsError(input?.stars),
   };
   if (!productId || errors.name || errors.text || errors.stars) {
     return { ok: false, reviews: list, errors, ratings };
   }
-  const chosen = Number(stars || input.stars);
+  const key = nameKey(input.name);
   const entry = {
-    id: previous?.id || input.id,
+    id: previous?.id || input.id || String(Date.now()),
     productId,
     name: input.name.trim(),
     text: input.text.trim(),
-    stars: chosen,
-    writtenAt: previous?.writtenAt || input.writtenAt,
+    stars: Number(chosen),
+    writtenAt: input.writtenAt,
     hidden: Boolean(previous?.hidden),
   };
-  const nextReviews = [entry, ...list.filter((review) => review.productId !== productId)];
-  const nextRatings = alreadyRated ? ratings : setRating(ratings, productId, chosen);
+  const nextReviews = [entry, ...list.filter((review) => !(review.productId === productId && nameKey(review.name) === key))];
+  const nextRatings = setRating(ratings, productId, chosen);
   return { ok: true, reviews: nextReviews, errors, ratings: nextRatings };
 }
 
-export function deleteReview(reviews, productId) {
-  return (Array.isArray(reviews) ? reviews : []).filter((review) => review.productId !== productId);
+export function deleteReview(reviews, productId, name) {
+  const list = Array.isArray(reviews) ? reviews : [];
+  if (name !== undefined) {
+    const key = nameKey(name);
+    return list.filter((review) => !(review.productId === productId && nameKey(review.name) === key));
+  }
+  return list.filter((review) => review.productId !== productId);
 }
 
 export function applyRating(reviews, productId, stars) {

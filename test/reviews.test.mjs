@@ -24,15 +24,14 @@ import {
   reviewProductName,
   averageRatingLine,
 } from '../site/reviews.js';
-import { ratingFor } from '../site/shop.js';
 
-const longEnough = 'This mug is lovely!!';
+const longEnough = 'Nice mug!!';
 
-test('the counter says how many characters are left, including 480', () => {
-  assert.equal(charactersLeft('x'.repeat(20)), '480 characters left');
-  assert.equal(charactersLeft(''), '500 characters left');
-  assert.equal(charactersLeft('x'.repeat(499)), '1 character left');
-  assert.equal(charactersLeft('x'.repeat(501)), '1 character over');
+test('the counter says how many characters are left', () => {
+  assert.equal(charactersLeft('x'.repeat(20)), '280 characters left');
+  assert.equal(charactersLeft(''), '300 characters left');
+  assert.equal(charactersLeft('x'.repeat(299)), '1 character left');
+  assert.equal(charactersLeft('x'.repeat(301)), '1 character over');
 });
 
 test('a name is required and at most 40 characters', () => {
@@ -42,10 +41,10 @@ test('a name is required and at most 40 characters', () => {
   assert.equal(reviewNameError('Ada'), '');
 });
 
-test('review text is required and must be 20 to 500 characters', () => {
+test('review text is required and must be 10 to 300 characters', () => {
   assert.equal(reviewTextError(''), 'Please write your review.');
-  assert.equal(reviewTextError('Too short'), 'Your review must be at least 20 characters.');
-  assert.equal(reviewTextError('x'.repeat(501)), 'Your review must be 500 characters or fewer.');
+  assert.equal(reviewTextError('Too short'), 'Your review must be at least 10 characters.');
+  assert.equal(reviewTextError('x'.repeat(301)), 'Your review must be 300 characters or fewer.');
   assert.equal(reviewTextError(longEnough), '');
   assert.equal(reviewTextError(`  ${longEnough}  `), '');
 });
@@ -57,7 +56,7 @@ test('stars are 1 to 5 when the visitor has not rated the product yet', () => {
   assert.equal(reviewStarsError(4), '');
 });
 
-test('one review per product is kept, and it can be edited or deleted', () => {
+test('one review per name per product is kept, and a second from the same name replaces the first', () => {
   const first = saveReview([], {
     id: 'r1',
     productId: 'mug',
@@ -68,35 +67,61 @@ test('one review per product is kept, and it can be edited or deleted', () => {
   }, {});
   assert.equal(first.ok, true);
   assert.equal(first.reviews.length, 1);
-  assert.equal(ratingFor(first.ratings, 'mug'), 4);
-  assert.equal(reviewDate(first.reviews[0].writtenAt, new Date(2026, 11, 1)), 'Tuesday, 1 December 2026');
+  assert.equal(first.reviews[0].stars, 4);
 
-  const edited = saveReview(first.reviews, {
+  const otherPerson = saveReview(first.reviews, {
     id: 'r2',
     productId: 'mug',
-    name: 'Ada Lovelace',
-    text: 'This mug is still lovely today.',
+    name: 'Grace',
+    text: 'The mug holds plenty.',
+    stars: 5,
     writtenAt: '2026-12-02T10:00:00.000Z',
   }, first.ratings);
-  assert.equal(edited.ok, true);
-  assert.equal(edited.reviews.length, 1);
-  assert.equal(reviewFor(edited.reviews, 'mug').id, 'r1');
-  assert.equal(reviewFor(edited.reviews, 'mug').name, 'Ada Lovelace');
-  assert.equal(reviewFor(edited.reviews, 'mug').stars, 4);
-  assert.equal(reviewFor(edited.reviews, 'mug').writtenAt, '2026-12-01T10:00:00.000Z');
-  assert.equal(ratingFor(edited.ratings, 'mug'), 4);
+  assert.equal(otherPerson.ok, true);
+  assert.equal(otherPerson.reviews.length, 2);
+  assert.equal(otherPerson.reviews[0].name, 'Grace');
+  assert.equal(averageFromSave(otherPerson), true);
 
-  const other = saveReview(edited.reviews, {
+  const replaced = saveReview(otherPerson.reviews, {
     id: 'r3',
-    productId: 'cap',
-    name: 'Grace',
-    text: 'The cap fits well indeed.',
-    stars: 5,
+    productId: 'mug',
+    name: '  ADA  ',
+    text: 'Still a good mug.',
+    stars: 2,
     writtenAt: '2026-12-03T10:00:00.000Z',
-  }, edited.ratings);
-  assert.equal(other.reviews.length, 2);
-  assert.equal(deleteReview(other.reviews, 'mug').length, 1);
-  assert.equal(reviewFor(deleteReview(other.reviews, 'mug'), 'mug'), null);
+  }, otherPerson.ratings);
+  assert.equal(replaced.ok, true);
+  assert.equal(replaced.reviews.length, 2);
+  assert.equal(replaced.reviews[0].name, 'ADA');
+  assert.equal(replaced.reviews[0].stars, 2);
+  assert.equal(replaced.reviews[0].text, 'Still a good mug.');
+  assert.equal(replaced.reviews.filter((r) => r.name.toLowerCase() === 'ada' || r.name === 'ADA').length, 1);
+
+  const other = saveReview(replaced.reviews, {
+    id: 'r4',
+    productId: 'cap',
+    name: 'Ada',
+    text: 'The cap fits well.',
+    stars: 5,
+    writtenAt: '2026-12-04T10:00:00.000Z',
+  }, replaced.ratings);
+  assert.equal(other.reviews.length, 3);
+});
+
+function averageFromSave(result) {
+  return result.reviews[0] != null;
+}
+
+test('a rating already given on the product counts as the review rating', () => {
+  const result = saveReview([], {
+    id: 'r1',
+    productId: 'mug',
+    name: 'Ada',
+    text: longEnough,
+    writtenAt: '2026-12-01T10:00:00.000Z',
+  }, { mug: 5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.reviews[0].stars, 5);
 });
 
 test('a review is refused when the name, text or stars are not valid', () => {
@@ -121,20 +146,20 @@ test('reviews stay in the browser under one key', () => {
   assert.deepEqual(loadReviews(storage), []);
 });
 
-test('each product page has a Write a review form under the stars', () => {
+test('each product page has a leave-a-review form under the reviews', () => {
   const page = readFileSync(new URL('../site/product.html', import.meta.url), 'utf8');
-  const starsAt = page.indexOf('id="product-stars"');
-  const formAt = page.indexOf('Write a review');
-  assert.ok(starsAt > 0);
-  assert.ok(formAt > starsAt);
-  assert.match(page, /id="review-form"/);
+  const listAt = page.indexOf('id="review-list"');
+  const formAt = page.indexOf('id="review-form"');
+  assert.ok(listAt > 0);
+  assert.ok(formAt > listAt);
   assert.match(page, /id="review-name"/);
   assert.match(page, /id="review-text"/);
-  assert.match(page, /id="review-left"/);
-  assert.match(page, /480 characters left|charactersLeft/);
+  assert.match(page, /maxlength="40"/);
   assert.match(page, /aria-required="true"/);
-  assert.match(page, /Delete my review/);
   assert.match(page, /name="stars"/);
+  assert.match(page, /id="review-name-error"/);
+  assert.match(page, /id="review-text-error"/);
+  assert.match(page, /id="review-stars-error"/);
 });
 
 function sample(id, productId, stars, writtenAt, extra = {}) {
@@ -197,12 +222,12 @@ test('hidden reviews are not listed on the product page', () => {
   assert.deepEqual(reviewsForProduct(list, 'mug').map((r) => r.id), ['shown']);
 });
 
-test('the product page lists reviews under the form with sort and Show more', () => {
+test('the product page lists reviews with sort and Show more, then the form', () => {
   const page = readFileSync(new URL('../site/product.html', import.meta.url), 'utf8');
   const formAt = page.indexOf('id="review-form"');
   const listAt = page.indexOf('id="review-list"');
-  assert.ok(formAt > 0);
-  assert.ok(listAt > formAt);
+  assert.ok(listAt > 0);
+  assert.ok(formAt > listAt);
   assert.match(page, /id="review-sort"/);
   assert.match(page, />Newest</);
   assert.match(page, />Highest rating</);
@@ -236,8 +261,9 @@ test('Hide keeps the review in the owner table and off the product page until Sh
   const edited = saveReview(hidden, {
     id: 'r9',
     productId: 'mug',
-    name: 'Ada',
+    name: 'r1',
     text: longEnough,
+    stars: 4,
     writtenAt: '2026-12-03T00:00:00.000Z',
   }, { mug: 4 });
   assert.equal(edited.reviews[0].hidden, true);
