@@ -14,21 +14,52 @@
     </header>
     <main>
       <h1>Staff</h1>
-      <section id="staff-area">
+      <form id="sign-in" novalidate>
+        <label for="staff-username">Username</label>
+        <input id="staff-username" name="username" autocomplete="username" />
+        <label for="staff-password">Password</label>
+        <input id="staff-password" name="password" type="password" autocomplete="current-password" />
+        <p id="sign-in-error" role="alert" hidden>That username or password is not right.</p>
+        <button type="submit">Sign in</button>
+      </form>
+      <section id="staff-area" hidden>
         <h2>Staff notes</h2>
         <p id="today"></p>
         <p id="staff-note-count"></p>
         <ul id="staff-notes"></ul>
         <button type="button" id="print-notes">Print notes</button>
+        <button type="button" id="sign-out">Sign out</button>
       </section>
     </main>
     <script type="module">
-      import { STAFF_NOTES } from './staff.js';
+      import { STAFF_KEY, STAFF_NOTES, checkLogin } from './staff.js';
       import { todayLine } from './greeting.js';
-      document.getElementById('today').textContent = todayLine();
-      document.getElementById('staff-note-count').textContent = `${STAFF_NOTES.length} notes`;
-      document.getElementById('staff-notes').innerHTML = STAFF_NOTES.map((n) => `<li>${n}</li>`).join('');
+      const form = document.getElementById('sign-in');
+      const area = document.getElementById('staff-area');
+      const error = document.getElementById('sign-in-error');
+      function show() {
+        const signedIn = sessionStorage.getItem(STAFF_KEY) === 'yes';
+        form.hidden = signedIn;
+        area.hidden = !signedIn;
+        if (signedIn) {
+          document.getElementById('today').textContent = todayLine();
+          document.getElementById('staff-note-count').textContent = `${STAFF_NOTES.length} notes`;
+          document.getElementById('staff-notes').innerHTML = STAFF_NOTES.map((n) => `<li>${n}</li>`).join('');
+        } else {
+          document.getElementById('staff-note-count').textContent = '';
+          document.getElementById('staff-notes').innerHTML = '';
+        }
+      }
       document.getElementById('print-notes').addEventListener('click', () => { window.print(); });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const ok = await checkLogin(form.username.value, form.password.value);
+        error.hidden = ok;
+        if (ok) sessionStorage.setItem(STAFF_KEY, 'yes');
+        show();
+      });
+      document.getElementById('sign-out').addEventListener('click', () => { sessionStorage.removeItem(STAFF_KEY); show(); });
+      show();
     </script>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a><p>Open Monday to Friday, 8:00 to 17:00</p></footer>
       <script type="module" src="hours.js"></script>
