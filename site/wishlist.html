@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Wish list</title>
     <link rel="stylesheet" href="shop.css" />
-    <style>.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }</style>
+    <style>.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } #add-all { min-height: 44px; width: 100%; max-width: 20rem; }</style>
   </head>
   <body>
     <header>
@@ -24,12 +24,14 @@
         </header>
     <main>
       <h1>Wish list</h1>
+      <p id="add-all-result" role="status"></p>
+      <button type="button" id="add-all">Add all to basket</button>
       <p id="empty">Your wish list is empty</p>
       <div id="lines"></div>
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a><p>Open Monday to Friday, 8:00 to 17:00</p></footer>
     <script type="module">
-      import { formatMoney, addToCart, cartCount, readJson, writeJson, CART_KEY, WISHLIST_KEY, loadStock, stockFor, stockStatus, wishlistItems, wishlistCount, wishlistNavText, removeFromWishlist } from './shop.js';
+      import { formatMoney, addToCart, cartCount, readJson, writeJson, CART_KEY, WISHLIST_KEY, loadStock, stockFor, stockStatus, wishlistItems, wishlistCount, wishlistNavText, removeFromWishlist, addAllWishlistToBasket, addAllMessage } from './shop.js';
       const empty = document.getElementById('empty');
       const lines = document.getElementById('lines');
       const count = document.getElementById('cart-count');
@@ -44,6 +46,15 @@
         const w = wishlistCount(list());
         wishLink.textContent = wishlistNavText(w);
       }
+      const addAll = document.getElementById('add-all');
+      const result = document.getElementById('add-all-result');
+      addAll.addEventListener('click', () => {
+        const moved = addAllWishlistToBasket(list(), readJson(localStorage, CART_KEY, []), loadStock(localStorage));
+        writeJson(localStorage, CART_KEY, moved.cart);
+        writeJson(localStorage, WISHLIST_KEY, moved.list);
+        result.textContent = addAllMessage(moved.added, moved.stayed);
+        paint();
+      });
       function paint() {
         const stock = loadStock(localStorage);
         const items = wishlistItems(list());
