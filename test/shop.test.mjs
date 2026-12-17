@@ -46,6 +46,8 @@ import {
   wishlistItems,
   removeFromWishlist,
   wishlistNavText,
+  addAllWishlistToBasket,
+  addAllMessage,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -1080,4 +1082,25 @@ test('every shop page has a Wish list (N) link next to the basket', () => {
     const cart = page.indexOf('id="cart-link"');
     assert.ok(wish !== -1 && cart !== -1 && wish < cart, name);
   }
+});
+
+test('add all adds one of each saved product that is in stock and leaves sold-out ones', () => {
+  const stock = { mug: 2, cap: 0, hoodie: 5, notebook: 0 };
+  const result = addAllWishlistToBasket(['mug', 'cap', 'hoodie', 'notebook'], [{ id: 'mug', qty: 1 }], stock);
+  assert.deepEqual(result.cart, [{ id: 'mug', qty: 2 }, { id: 'hoodie', qty: 1 }]);
+  assert.deepEqual(result.list, ['cap', 'notebook']);
+  assert.equal(result.added, 2);
+  assert.equal(result.stayed, 2);
+  assert.equal(addAllMessage(3, 1), '3 added, 1 is sold out and stayed on your list');
+  assert.equal(addAllMessage(1, 1), '1 added, 1 is sold out and stayed on your list');
+  assert.equal(addAllMessage(0, 2), '0 added, 2 are sold out and stayed on your list');
+});
+
+test('the wish list page has an Add all to basket button', () => {
+  const page = readFileSync(new URL('../site/wishlist.html', import.meta.url), 'utf8');
+  assert.match(page, /Add all to basket/);
+  assert.match(page, /addAllWishlistToBasket/);
+  assert.match(page, /addAllMessage/);
+  assert.match(page, /name="viewport"/);
+  assert.match(page, /min-height:\s*44px/);
 });
