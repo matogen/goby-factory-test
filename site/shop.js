@@ -278,6 +278,39 @@ export function wishlistNavText(count) {
   return `Wish list (${n})`;
 }
 
+export function addAllWishlistToBasket(list, cart, stock) {
+  const ids = Array.isArray(list) ? list : [];
+  let nextCart = Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];
+  const remaining = [];
+  let added = 0;
+  let stayed = 0;
+  for (const id of ids) {
+    if (!productById(id)) {
+      remaining.push(id);
+      continue;
+    }
+    if (stockFor(stock, id) <= 0) {
+      remaining.push(id);
+      stayed += 1;
+      continue;
+    }
+    const before = cartCount(nextCart);
+    nextCart = addToCart(nextCart, id, stock);
+    if (cartCount(nextCart) > before) added += 1;
+    else remaining.push(id);
+  }
+  return { cart: nextCart, list: remaining, added, stayed };
+}
+
+export function addAllMessage(added, stayed) {
+  const n = Math.max(0, Math.trunc(Number(added) || 0));
+  const left = Math.max(0, Math.trunc(Number(stayed) || 0));
+  const stay = left === 1
+    ? '1 is sold out and stayed on your list'
+    : `${left} are sold out and stayed on your list`;
+  return `${n} added, ${stay}`;
+}
+
 export function roundHalfUp(amount, numerator, denominator) {
   const product = Math.trunc(amount) * numerator;
   return Math.floor((product + Math.floor(denominator / 2)) / denominator);
