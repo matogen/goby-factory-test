@@ -112,6 +112,18 @@ function averageFromSave(result) {
   return result.reviews[0] != null;
 }
 
+test('a rating already given on the product counts as the review rating', () => {
+  const result = saveReview([], {
+    id: 'r1',
+    productId: 'mug',
+    name: 'Ada',
+    text: longEnough,
+    writtenAt: '2026-12-01T10:00:00.000Z',
+  }, { mug: 5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.reviews[0].stars, 5);
+});
+
 test('a review is refused when the name, text or stars are not valid', () => {
   const result = saveReview([], { productId: 'mug', name: '', text: 'short', stars: 9 }, {});
   assert.equal(result.ok, false);

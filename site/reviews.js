@@ -1,5 +1,5 @@
 import { dateLine } from './greeting.js';
-import { productById, setRating } from './shop.js';
+import { productById, ratingFor, setRating } from './shop.js';
 
 export const NAME_LIMIT = 40;
 export const REVIEW_MIN = 10;
@@ -59,22 +59,23 @@ export function saveReview(reviews, input, ratings = {}) {
   const list = Array.isArray(reviews) ? reviews : [];
   const productId = input?.productId;
   const previous = reviewFor(list, productId, input?.name);
+  const fromForm = reviewStarsError(input?.stars) ? null : Number(input.stars);
+  const chosen = fromForm || ratingFor(ratings, productId);
   const errors = {
     name: reviewNameError(input?.name),
     text: reviewTextError(input?.text),
-    stars: reviewStarsError(input?.stars),
+    stars: chosen ? '' : reviewStarsError(input?.stars),
   };
   if (!productId || errors.name || errors.text || errors.stars) {
     return { ok: false, reviews: list, errors, ratings };
   }
-  const chosen = Number(input.stars);
   const key = nameKey(input.name);
   const entry = {
-    id: previous?.id || input.id,
+    id: previous?.id || input.id || String(Date.now()),
     productId,
     name: input.name.trim(),
     text: input.text.trim(),
-    stars: chosen,
+    stars: Number(chosen),
     writtenAt: input.writtenAt,
     hidden: Boolean(previous?.hidden),
   };
