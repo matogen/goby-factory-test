@@ -48,7 +48,7 @@
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a><p>Open Monday to Friday, 8:00 to 17:00</p></footer>
     <script type="module">
-      import { formatMoney, quote, totalsText, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY, POINTS_KEY, VOUCHERS_KEY, STOCK_KEY, loadStock, stockProblems } from './shop.js';
+      import { formatMoney, quote, totalsText, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY, POINTS_KEY, VOUCHERS_KEY, STOCK_KEY, loadStock, stockProblems, bulkDiscountText } from './shop.js';
       const form = document.getElementById('checkout-form');
       const empty = document.getElementById('empty');
       const summary = document.getElementById('summary');
@@ -97,6 +97,11 @@
           const name = document.createElement('p');
           name.textContent = `${line.name} x ${line.qty}`;
           row.append(name);
+          if (line.bulkDiscountCents > 0) {
+            const discount = document.createElement('p');
+            discount.textContent = bulkDiscountText(line.bulkPercent, line.bulkDiscountCents);
+            row.append(discount);
+          }
           const problem = byId.get(line.id);
           if (problem) {
             const note = document.createElement('p');
@@ -128,6 +133,11 @@
           const p = document.createElement('p');
           p.textContent = `${item.name} x ${item.qty} ${formatMoney(item.lineCents)}`;
           items.append(p);
+          if (item.bulkDiscountCents > 0) {
+            const discount = document.createElement('p');
+            discount.textContent = bulkDiscountText(item.bulkPercent, item.bulkDiscountCents);
+            items.append(discount);
+          }
         }
         const totals = document.getElementById('order-totals');
         totals.replaceChildren();
