@@ -51,3 +51,7 @@ fieldset input { width: auto; min-height: 44px; min-width: 44px; }
 #review-list li { border-top: 1px solid #2a2e38; padding: 0.75rem 0; }
 #review-list .review-name { font-weight: 600; margin: 0; }
 #review-more { min-height: 44px; }
+
+.save-for-later { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
+.save-for-later .heart { font-size: 1.2rem; line-height: 1; }
+.save-for-later.saved .heart { color: #c45c6a; }

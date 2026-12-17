@@ -1,6 +1,7 @@
 // Shop rules for the static page. Money is whole cents so totals stay exact.
 
 export const CART_KEY = 'goby-shop-cart';
+export const WISHLIST_KEY = 'goby-shop-wishlist';
 export const STOCK_KEY = 'goby-shop-stock';
 export const DEFAULT_STOCK = 12;
 export const RATINGS_KEY = 'goby-shop-ratings';
@@ -246,6 +247,19 @@ export function removeLine(cart, id) {
 
 export function cartCount(cart) {
   return (cart || []).reduce((sum, line) => sum + (Number(line.qty) || 0), 0);
+}
+
+export function isOnWishlist(list, id) {
+  return (Array.isArray(list) ? list : []).includes(id);
+}
+
+export function toggleWishlist(list, id) {
+  const next = Array.isArray(list) ? [...list] : [];
+  if (!productById(id)) return next;
+  const index = next.indexOf(id);
+  if (index >= 0) next.splice(index, 1);
+  else next.push(id);
+  return next;
 }
 
 export function roundHalfUp(amount, numerator, denominator) {
