@@ -439,8 +439,8 @@ test('product page has 1 to 5 stars and shop cards show the rating summary', () 
   assert.match(product, /id="product-rating"/);
   assert.match(product, /setRating/);
   assert.match(product, /RATINGS_KEY/);
-  assert.match(shop, /ratingSummary/);
-  assert.match(shop, /className = 'rating'/);
+  assert.match(shop, /averageRatingLine/);
+  assert.match(shop, /reviews-summary/);
 });
 
 test('loyalty earns one point for every full R 10.00 of goods after discounts, not delivery', () => {
