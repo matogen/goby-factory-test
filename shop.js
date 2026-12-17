@@ -9,6 +9,26 @@ export const POINTS_KEY = 'goby-shop-points';
 export const VOUCHERS_KEY = 'goby-shop-vouchers';
 export const DELIVERY_CENTS = 6000;
 export const FREE_DELIVERY_FROM_CENTS = 50000;
+export const FAR_FREE_DELIVERY_FROM_CENTS = 75000;
+export const PROVINCES = [
+  'Eastern Cape',
+  'Free State',
+  'Gauteng',
+  'KwaZulu-Natal',
+  'Limpopo',
+  'Mpumalanga',
+  'Northern Cape',
+  'North West',
+  'Western Cape',
+];
+const DELIVERY_BY_PROVINCE = {
+  Gauteng: 6000,
+  'North West': 6000,
+  'Western Cape': 8500,
+  'KwaZulu-Natal': 8500,
+  'Free State': 8500,
+};
+const LATER_FREE_PROVINCES = new Set(['Northern Cape', 'Limpopo']);
 export const PROMO_CODE = 'GOBY10';
 export const CENTS_PER_POINT_EARN = 1000;
 export const CENTS_PER_POINT_SPEND = 50;
@@ -165,7 +185,22 @@ export function pointsFromMoneyGoods(moneyGoodsCents) {
   return Math.floor(money / CENTS_PER_POINT_EARN);
 }
 
-export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '', spendPoints = 0, pointsBalance = Infinity } = {}) {
+export function normalizeProvince(province) {
+  const name = String(province ?? '').trim();
+  return PROVINCES.includes(name) ? name : '';
+}
+
+export function deliveryFor(province, amountCents, hasGoods) {
+  const name = normalizeProvince(province);
+  const amount = Math.max(0, Math.trunc(Number(amountCents) || 0));
+  if (!hasGoods || amount <= 0) return { deliveryCents: 0, province: name };
+  const threshold = LATER_FREE_PROVINCES.has(name) ? FAR_FREE_DELIVERY_FROM_CENTS : FREE_DELIVERY_FROM_CENTS;
+  if (amount >= threshold) return { deliveryCents: 0, province: name };
+  const rate = name ? (DELIVERY_BY_PROVINCE[name] ?? 11000) : DELIVERY_CENTS;
+  return { deliveryCents: rate, province: name };
+}
+
+export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '', spendPoints = 0, pointsBalance = Infinity, province = '' } = {}) {
   const subtotal = Math.max(0, Math.trunc(Number(subtotalCents) || 0));
   const count = Math.max(0, Math.trunc(Number(itemCount) || 0));
   const code = String(promo ?? '').trim().toUpperCase();
@@ -182,7 +217,6 @@ export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '', s
   }
   const discountCents = volumeDiscountCents + promoDiscountCents;
   const goodsCents = subtotal - discountCents;
-  const deliveryCents = goodsCents >= FREE_DELIVERY_FROM_CENTS ? 0 : (goodsCents > 0 ? DELIVERY_CENTS : 0);
   const cap = maxSpendablePoints(goodsCents);
   const requested = Math.max(0, Math.trunc(Number(spendPoints) || 0));
   const balance = Number.isFinite(pointsBalance) ? Math.max(0, Math.trunc(Number(pointsBalance) || 0)) : Infinity;
@@ -199,8 +233,9 @@ export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '', s
   }
   const pointsDiscountCents = pointsSpent * CENTS_PER_POINT_SPEND;
   const moneyGoodsCents = goodsCents - pointsDiscountCents;
+  const delivery = deliveryFor(province, moneyGoodsCents, goodsCents > 0);
   const vatCents = roundHalfUp(moneyGoodsCents, 15, 115);
-  const totalCents = moneyGoodsCents + deliveryCents;
+  const totalCents = moneyGoodsCents + delivery.deliveryCents;
   const pointsEarned = pointsFromMoneyGoods(moneyGoodsCents);
   return {
     subtotalCents: subtotal,
@@ -211,7 +246,8 @@ export function priceBreakdown({ subtotalCents = 0, itemCount = 0, promo = '', s
     discountCents,
     goodsCents,
     moneyGoodsCents,
-    deliveryCents,
+    province: delivery.province,
+    deliveryCents: delivery.deliveryCents,
     vatCents,
     totalCents,
     promoError,
@@ -234,7 +270,8 @@ export function totalsText(priced, { pointsBalance } = {}) {
   if (priced.pointsDiscountCents > 0) {
     rows.push(`Points ${formatMoney(priced.pointsDiscountCents)}`);
   }
-  rows.push(`Delivery ${formatMoney(priced.deliveryCents)}`);
+  const place = priced.province ? ` ${priced.province}` : '';
+  rows.push(`Delivery${place} ${formatMoney(priced.deliveryCents)}`);
   if (priced.voucherAppliedCents > 0) {
     rows.push(`Voucher ${priced.voucherCode} off ${formatMoney(priced.voucherAppliedCents)}`);
   }
@@ -302,7 +339,7 @@ function issueVoucherCodes(lines, existing, random) {
   return { vouchers: next, issued };
 }
 
-export function quote(cart, promo = '', spendPoints = 0, pointsBalance = Infinity, voucherCode = '', vouchers = []) {
+export function quote(cart, promo = '', spendPoints = 0, pointsBalance = Infinity, voucherCode = '', vouchers = [], province = '') {
   const lines = [];
   let goodsCents = 0;
   let goodsCount = 0;
@@ -319,7 +356,7 @@ export function quote(cart, promo = '', spendPoints = 0, pointsBalance = Infinit
       goodsCount += qty;
     }
   }
-  const priced = priceBreakdown({ subtotalCents: goodsCents, itemCount: goodsCount, promo, spendPoints, pointsBalance });
+  const priced = priceBreakdown({ subtotalCents: goodsCents, itemCount: goodsCount, promo, spendPoints, pointsBalance, province });
   const beforeVoucher = priced.totalCents + voucherPurchaseCents;
   const voucher = applyVoucher(beforeVoucher, voucherCode, vouchers);
   return {
@@ -346,6 +383,7 @@ export function fieldErrors(fields) {
   if (!String(fields.suburb ?? '').trim()) errors.suburb = 'Enter your suburb';
   if (!String(fields.city ?? '').trim()) errors.city = 'Enter your city';
   if (!/^\d{4}$/.test(String(fields.postal ?? '').trim())) errors.postal = 'Enter a 4-digit postal code';
+  if (!normalizeProvince(fields.province)) errors.province = 'Choose a province';
   return { ...errors, ok: Object.keys(errors).length === 0 };
 }
 
@@ -373,7 +411,7 @@ export function placeOrder({ cart, orders, fields, pointsBalance = 0, vouchers =
   const errors = fieldErrors(fields);
   const balance = Math.max(0, Math.trunc(Number(pointsBalance) || 0));
   const held = (vouchers || []).map((item) => ({ ...item }));
-  const priced = quote(cart, fields.promo, fields.points, balance, fields.voucher, held);
+  const priced = quote(cart, fields.promo, fields.points, balance, fields.voucher, held, fields.province);
   if (!errors.ok || priced.promoError || priced.pointsError || priced.voucherError || priced.lines.length === 0) {
     return { ok: false, errors, quote: priced, cart, orders: orders || [], order: null, confirmation: '', pointsBalance: balance, vouchers: held };
   }
@@ -387,6 +425,7 @@ export function placeOrder({ cart, orders, fields, pointsBalance = 0, vouchers =
     suburb: String(fields.suburb).trim(),
     city: String(fields.city).trim(),
     postal: String(fields.postal).trim(),
+    province: normalizeProvince(fields.province),
     items: priced.lines.map((line) => ({ id: line.id, name: line.name, qty: line.qty, lineCents: line.lineCents })),
     subtotalCents: priced.subtotalCents,
     volumePercent: priced.volumePercent,
@@ -456,7 +495,7 @@ function csvCell(value) {
 }
 
 export function toCsv(orders) {
-  const rows = ['order,date,name,email,cellphone,items,total,status,discount,vat'];
+  const rows = ['order,date,name,email,cellphone,province,items,total,status,discount,vat'];
   for (const order of orders || []) {
     const items = (order.items || []).map((item) => `${item.name} x ${item.qty}`).join('; ');
     rows.push([
@@ -465,6 +504,7 @@ export function toCsv(orders) {
       order.name,
       order.email,
       order.cellphone,
+      order.province || '',
       items,
       formatMoney(order.totalCents),
       order.status,

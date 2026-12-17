@@ -29,6 +29,7 @@
         <div class="field"><label for="suburb">Suburb</label><input id="suburb" name="suburb" autocomplete="address-level3" aria-describedby="suburb-error" /><p id="suburb-error" class="error" role="alert"></p></div>
         <div class="field"><label for="city">City</label><input id="city" name="city" autocomplete="address-level2" aria-describedby="city-error" /><p id="city-error" class="error" role="alert"></p></div>
         <div class="field"><label for="postal">Postal code</label><input id="postal" name="postal" inputmode="numeric" autocomplete="postal-code" aria-describedby="postal-error" /><p id="postal-error" class="error" role="alert"></p></div>
+        <div class="field"><label for="province">Province</label><select id="province" name="province" autocomplete="address-level1" aria-describedby="province-error"><option value="">Choose a province</option><option>Eastern Cape</option><option>Free State</option><option>Gauteng</option><option>KwaZulu-Natal</option><option>Limpopo</option><option>Mpumalanga</option><option>Northern Cape</option><option>North West</option><option>Western Cape</option></select><p id="province-error" class="error" role="alert"></p></div>
         <div class="field"><label for="promo">Promo code</label><input id="promo" name="promo" autocomplete="off" aria-describedby="promo-error" /><p id="promo-error" class="error" role="alert"></p></div>
         <div class="field"><label for="voucher">Voucher code</label><input id="voucher" name="voucher" autocomplete="off" placeholder="GV-7K2M-9QXD" aria-describedby="voucher-error" /><p id="voucher-error" class="error" role="alert"></p></div>
         <p id="points-balance" aria-live="polite"></p>
@@ -52,8 +53,8 @@
       const summary = document.getElementById('summary');
       const count = document.getElementById('cart-count');
       const cartLink = document.getElementById('cart-link');
-      const fields = ['full-name', 'email', 'cellphone', 'street', 'suburb', 'city', 'postal'];
-      const map = { 'full-name': 'name', email: 'email', cellphone: 'cellphone', street: 'street', suburb: 'suburb', city: 'city', postal: 'postal' };
+      const fields = ['full-name', 'email', 'cellphone', 'street', 'suburb', 'city', 'postal', 'province'];
+      const map = { 'full-name': 'name', email: 'email', cellphone: 'cellphone', street: 'street', suburb: 'suburb', city: 'city', postal: 'postal', province: 'province' };
       function values() {
         return {
           name: document.getElementById('full-name').value,
@@ -63,6 +64,7 @@
           suburb: document.getElementById('suburb').value,
           city: document.getElementById('city').value,
           postal: document.getElementById('postal').value,
+          province: document.getElementById('province').value,
           promo: document.getElementById('promo').value,
           points: document.getElementById('points').value,
           voucher: document.getElementById('voucher').value,
@@ -79,7 +81,7 @@
         const balance = pointsBalance();
         document.getElementById('points-balance').textContent = `Your points ${balance}`;
         const vouchers = readJson(localStorage, VOUCHERS_KEY, []);
-        const priced = quote(cart, document.getElementById('promo').value, document.getElementById('points').value, balance, document.getElementById('voucher').value, vouchers);
+        const priced = quote(cart, document.getElementById('promo').value, document.getElementById('points').value, balance, document.getElementById('voucher').value, vouchers, document.getElementById('province').value);
         const hasItems = priced.lines.length > 0;
         empty.hidden = hasItems;
         form.hidden = !hasItems;
@@ -115,6 +117,7 @@
         document.getElementById('points-balance').textContent = `Your points ${order.pointsBalance}`;
         document.getElementById('order-email').textContent = confirmation;
       }
+      document.getElementById('province').addEventListener('change', paint);
       document.getElementById('promo').addEventListener('input', paint);
       document.getElementById('voucher').addEventListener('input', paint);
       document.getElementById('points').addEventListener('input', paint);
@@ -123,7 +126,7 @@
         const current = values();
         const errors = fieldErrors(current);
         for (const id of fields) document.getElementById(`${id}-error`).textContent = errors[map[id]] || '';
-        const priced = quote(readJson(localStorage, CART_KEY, []), current.promo, current.points, pointsBalance(), current.voucher, readJson(localStorage, VOUCHERS_KEY, []));
+        const priced = quote(readJson(localStorage, CART_KEY, []), current.promo, current.points, pointsBalance(), current.voucher, readJson(localStorage, VOUCHERS_KEY, []), current.province);
         document.getElementById('promo-error').textContent = priced.promoError;
         document.getElementById('points-error').textContent = priced.pointsError;
         document.getElementById('voucher-error').textContent = priced.voucherError;
