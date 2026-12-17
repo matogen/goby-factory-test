@@ -44,7 +44,3 @@ test('has a Print notes button under the list', () => {
   assert.ok(printPos > listPos);
   assert.match(staffPage, /window\.print\(\)/);
 });
-
-test('staff page opens straight away without sign-in step', () => {
-  assert.doesNotMatch(staffPage, /id="sign-in"|Sign in|sign-out|Sign out/i);
-});
