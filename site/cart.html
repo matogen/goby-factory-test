@@ -13,6 +13,7 @@
       <a href="shop.html">Shop</a>
       <a href="help.html">Help</a>
             <span id="open-status"><span data-open-dot aria-hidden="true"></span><span data-open-text>Closed · opens today at 8:00</span></span>
+      <a href="wishlist.html" id="wishlist-link" class="wishlist-link">Wish list (0)</a>
       <a class="cart-link" href="cart.html" id="cart-link">
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.2 6l.4 2h12.7l-1.5 7H8.1L6.2 6zM5.2 4H2V2h4l1.2 6H20l2-8H5.2z"/></svg>
         <span id="cart-count">0</span>
@@ -34,7 +35,7 @@
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby · 2026</a><p>Open Monday to Friday, 8:00 to 17:00</p></footer>
     <script type="module">
-      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY, POINTS_KEY, VOUCHERS_KEY, loadStock, stockFor, bulkDiscountText } from './shop.js';
+      import { formatMoney, quote, totalsText, changeQty, removeLine, cartCount, readJson, writeJson, CART_KEY, WISHLIST_KEY, POINTS_KEY, VOUCHERS_KEY, loadStock, stockFor, bulkDiscountText, wishlistCount, wishlistNavText } from './shop.js';
       const empty = document.getElementById('empty');
       const lines = document.getElementById('lines');
       const totals = document.getElementById('totals');
@@ -60,6 +61,7 @@
         document.getElementById('voucher-error').textContent = priced.voucherError;
         count.textContent = String(n);
         cartLink.setAttribute('aria-label', `Cart, ${n} items`);
+        document.getElementById('wishlist-link').textContent = wishlistNavText(wishlistCount(readJson(localStorage, WISHLIST_KEY, [])));
         lines.replaceChildren();
         const hasItems = priced.lines.length > 0;
         empty.hidden = hasItems;
