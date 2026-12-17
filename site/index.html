@@ -6,8 +6,12 @@
     <title>Goby factory test</title>
     <style>
       body { font-family: system-ui, sans-serif; margin: 0; min-height: 100vh; display: flex; flex-direction: column; color: #c5cad3; background: #12141a; }
-      header { display: flex; gap: 1rem; align-items: center; padding: 1rem 2rem; border-bottom: 1px solid #2a2e38; }
+      header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; padding: 1rem 2rem; border-bottom: 1px solid #2a2e38; }
       header a { text-decoration: none; }
+      .shop-nav-end { margin-left: auto; display: inline-flex; align-items: center; gap: 0.75rem; }
+      .wishlist-link { display: inline-flex; align-items: center; min-height: 44px; }
+      .cart-link { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 44px; }
+      .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       main { padding: 2rem; }
       h1 { color: #8fbfa8; }
       a { color: #8fbfa8; }
@@ -48,6 +52,14 @@
       <a href="shop.html">Shop</a>
       <a href="help.html">Help</a>
               <span id="open-status"><span data-open-dot aria-hidden="true"></span><span data-open-text>Closed · opens today at 8:00</span></span>
+      <span class="shop-nav-end">
+      <a href="wishlist.html" id="wishlist-link" class="wishlist-link">Wish list (0)</a>
+      <a class="cart-link" href="cart.html" id="cart-link">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M7 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm10 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM6.2 6l.4 2h12.7l-1.5 7H8.1L6.2 6zM5.2 4H2V2h4l1.2 6H20l2-8H5.2z"/></svg>
+        <span id="cart-count">0</span>
+        <span class="visually-hidden">items in cart</span>
+      </a>
+      </span>
     </header>
     <p id="booking-banner" hidden>
       <span id="booking-banner-text"></span>
@@ -359,6 +371,13 @@
         }
       }
 
+    </script>
+    <script type="module">
+      import { cartCount, readJson, CART_KEY, WISHLIST_KEY, wishlistCount, wishlistNavText } from './shop.js';
+      const n = cartCount(readJson(localStorage, CART_KEY, []));
+      document.getElementById('cart-count').textContent = String(n);
+      document.getElementById('cart-link').setAttribute('aria-label', `Cart, ${n} items`);
+      document.getElementById('wishlist-link').textContent = wishlistNavText(wishlistCount(readJson(localStorage, WISHLIST_KEY, [])));
     </script>
       <script type="module" src="hours.js"></script>
   </body>

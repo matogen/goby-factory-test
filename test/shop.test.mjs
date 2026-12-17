@@ -1069,7 +1069,7 @@ test('the wish list page lists saved products and is empty when there is nothing
 });
 
 test('every shop page has a Wish list (N) link next to the basket', () => {
-  const files = ['shop.html', 'product.html', 'cart.html', 'checkout.html', 'orders.html', 'stock.html', 'reviews.html', 'wishlist.html'];
+  const files = ['index.html', 'help.html', 'shop.html', 'product.html', 'cart.html', 'checkout.html', 'orders.html', 'stock.html', 'reviews.html', 'wishlist.html'];
   for (const name of files) {
     const page = readFileSync(new URL(`../site/${name}`, import.meta.url), 'utf8');
     assert.match(page, /id="wishlist-link"/);
