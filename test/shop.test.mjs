@@ -39,6 +39,9 @@ import {
   bulkDiscountText,
   payableAfterBulk,
   shouldShowBackToTop,
+  WISHLIST_KEY,
+  isOnWishlist,
+  toggleWishlist,
 } from '../site/shop.js';
 
 test('catalogue has the eight branded products with prices in rand and a category', () => {
@@ -998,4 +1001,23 @@ test('the shop page has a Back to top link above the footer that scrolls to the 
   assert.ok(link > mainClose && link < footer);
   assert.match(page, /shouldShowBackToTop/);
   assert.match(page, /id=["']top["']|#top/);
+});
+
+test('pressing save for later adds a product to the wish list and pressing it again takes it off', () => {
+  let list = [];
+  list = toggleWishlist(list, 'mug');
+  assert.equal(isOnWishlist(list, 'mug'), true);
+  assert.deepEqual(list, ['mug']);
+  list = toggleWishlist(list, 'mug');
+  assert.equal(isOnWishlist(list, 'mug'), false);
+  assert.deepEqual(list, []);
+});
+
+test('save for later ignores an unknown product and keeps other saved products', () => {
+  let list = toggleWishlist([], 'hoodie');
+  list = toggleWishlist(list, 'not-a-product');
+  assert.deepEqual(list, ['hoodie']);
+  list = toggleWishlist(list, 'cap');
+  list = toggleWishlist(list, 'hoodie');
+  assert.deepEqual(list, ['cap']);
 });
