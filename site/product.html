@@ -165,6 +165,8 @@
               writeJson(localStorage, RATINGS_KEY, setRating(readJson(localStorage, RATINGS_KEY, {}), product.id, n));
               const reviews = applyRating(loadReviews(localStorage), product.id, n);
               saveReviews(localStorage, reviews);
+              const radio = reviewForm.querySelector(`input[name="stars"][value="${n}"]`);
+              if (radio) radio.checked = true;
               paintRating();
               paintReview();
               paintReviewList();
@@ -258,6 +260,11 @@
           reviewStars.hidden = false;
           reviewDelete.hidden = !mine;
           reviewSubmit.textContent = mine ? 'Update review' : 'Save review';
+          const stars = mine?.stars || ratingFor(readJson(localStorage, RATINGS_KEY, {}), product.id);
+          if (stars && !reviewForm.querySelector('input[name="stars"]:checked')) {
+            const radio = reviewForm.querySelector(`input[name="stars"][value="${stars}"]`);
+            if (radio) radio.checked = true;
+          }
         }
 
         reviewText.addEventListener('input', () => {
