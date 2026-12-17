@@ -253,6 +253,38 @@ export function roundHalfUp(amount, numerator, denominator) {
   return Math.floor((product + Math.floor(denominator / 2)) / denominator);
 }
 
+export function bulkPercentForQty(qty) {
+  const count = Math.max(0, Math.trunc(Number(qty) || 0));
+  if (count >= 10) return 10;
+  if (count >= 5) return 5;
+  return 0;
+}
+
+export function bulkDiscountForLine(lineCents, qty) {
+  const bulkPercent = bulkPercentForQty(qty);
+  const amount = Math.max(0, Math.trunc(Number(lineCents) || 0));
+  const bulkDiscountCents = bulkPercent ? roundHalfUp(amount, bulkPercent, 100) : 0;
+  return { bulkPercent, bulkDiscountCents };
+}
+
+export function bulkDiscountText(percent, cents) {
+  return `Bulk discount ${percent}%: ${formatMoney(-Math.abs(Math.trunc(Number(cents) || 0)))}`;
+}
+
+export function payableAfterBulk(province, moneyGoodsCents, bulkDiscountCents, hasGoods) {
+  const bulk = Math.max(0, Math.trunc(Number(bulkDiscountCents) || 0));
+  const moneyGoods = Math.max(0, Math.trunc(Number(moneyGoodsCents) || 0) - bulk);
+  const delivery = deliveryFor(province, moneyGoods, Boolean(hasGoods));
+  return {
+    moneyGoodsCents: moneyGoods,
+    province: delivery.province,
+    deliveryCents: delivery.deliveryCents,
+    vatCents: roundHalfUp(moneyGoods, 15, 115),
+    totalCents: moneyGoods + delivery.deliveryCents,
+    pointsEarned: pointsFromMoneyGoods(moneyGoods),
+  };
+}
+
 export function maxSpendablePoints(goodsCents) {
   const goods = Math.max(0, Math.trunc(Number(goodsCents) || 0));
   return Math.floor(goods / (CENTS_PER_POINT_SPEND * 2));
@@ -427,19 +459,34 @@ export function quote(cart, promo = '', spendPoints = 0, pointsBalance = Infinit
     if (!product) continue;
     const qty = Math.max(0, Math.trunc(Number(line.qty) || 0));
     const lineCents = product.priceCents * qty;
-    lines.push({ id: product.id, name: product.name, qty, priceCents: product.priceCents, lineCents, voucher: Boolean(product.voucher) });
-    if (product.voucher) voucherPurchaseCents += lineCents;
+    const isVoucher = Boolean(product.voucher);
+    const bulk = isVoucher ? { bulkPercent: 0, bulkDiscountCents: 0 } : bulkDiscountForLine(lineCents, qty);
+    lines.push({ id: product.id, name: product.name, qty, priceCents: product.priceCents, lineCents, voucher: isVoucher, ...bulk });
+    if (isVoucher) voucherPurchaseCents += lineCents;
     else {
       goodsCents += lineCents;
       goodsCount += qty;
     }
   }
   const priced = priceBreakdown({ subtotalCents: goodsCents, itemCount: goodsCount, promo, spendPoints, pointsBalance, province });
-  const beforeVoucher = priced.totalCents + voucherPurchaseCents;
+  const bulkDiscountCents = lines.reduce((sum, line) => sum + line.bulkDiscountCents, 0);
+  const afterBulk = bulkDiscountCents
+    ? payableAfterBulk(priced.province, priced.moneyGoodsCents, bulkDiscountCents, priced.goodsCents > 0)
+    : {
+      moneyGoodsCents: priced.moneyGoodsCents,
+      province: priced.province,
+      deliveryCents: priced.deliveryCents,
+      vatCents: priced.vatCents,
+      totalCents: priced.totalCents,
+      pointsEarned: priced.pointsEarned,
+    };
+  const beforeVoucher = afterBulk.totalCents + voucherPurchaseCents;
   const voucher = applyVoucher(beforeVoucher, voucherCode, vouchers);
   return {
     lines,
     ...priced,
+    ...afterBulk,
+    bulkDiscountCents,
     subtotalCents: goodsCents + voucherPurchaseCents,
     voucherPurchaseCents,
     ...voucher,
@@ -507,7 +554,8 @@ export function placeOrder({ cart, orders, fields, pointsBalance = 0, vouchers =
     city: String(fields.city).trim(),
     postal: String(fields.postal).trim(),
     province: normalizeProvince(fields.province),
-    items: priced.lines.map((line) => ({ id: line.id, name: line.name, qty: line.qty, lineCents: line.lineCents })),
+    items: priced.lines.map((line) => ({ id: line.id, name: line.name, qty: line.qty, lineCents: line.lineCents, bulkPercent: line.bulkPercent, bulkDiscountCents: line.bulkDiscountCents })),
+    bulkDiscountCents: priced.bulkDiscountCents,
     subtotalCents: priced.subtotalCents,
     volumePercent: priced.volumePercent,
     volumeDiscountCents: priced.volumeDiscountCents,
