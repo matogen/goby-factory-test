@@ -34,6 +34,7 @@
         <div class="field"><label for="voucher">Voucher code</label><input id="voucher" name="voucher" autocomplete="off" placeholder="GV-7K2M-9QXD" aria-describedby="voucher-error" /><p id="voucher-error" class="error" role="alert"></p></div>
         <p id="points-balance" aria-live="polite"></p>
         <div class="field"><label for="points">Points to spend</label><input id="points" name="points" inputmode="numeric" autocomplete="off" aria-describedby="points-error" /><p id="points-error" class="error" role="alert"></p></div>
+        <div id="checkout-lines"></div>
         <div id="summary" aria-live="polite" aria-label="Order totals"></div>
         <p><button type="submit">Place order</button></p>
       </form>
@@ -47,7 +48,7 @@
     </main>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby</a></footer>
     <script type="module">
-      import { formatMoney, quote, totalsText, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY, POINTS_KEY, VOUCHERS_KEY } from './shop.js';
+      import { formatMoney, quote, totalsText, fieldErrors, placeOrder, readJson, writeJson, CART_KEY, ORDERS_KEY, POINTS_KEY, VOUCHERS_KEY, STOCK_KEY, loadStock, stockProblems } from './shop.js';
       const form = document.getElementById('checkout-form');
       const empty = document.getElementById('empty');
       const summary = document.getElementById('summary');
@@ -85,6 +86,27 @@
         const hasItems = priced.lines.length > 0;
         empty.hidden = hasItems;
         form.hidden = !hasItems;
+        const stock = loadStock(localStorage);
+        const problems = stockProblems(cart, stock);
+        const byId = new Map(problems.map((problem) => [problem.id, problem]));
+        const lines = document.getElementById('checkout-lines');
+        lines.replaceChildren();
+        for (const line of priced.lines) {
+          const row = document.createElement('div');
+          row.className = 'line';
+          const name = document.createElement('p');
+          name.textContent = `${line.name} x ${line.qty}`;
+          row.append(name);
+          const problem = byId.get(line.id);
+          if (problem) {
+            const note = document.createElement('p');
+            note.className = 'error';
+            note.setAttribute('role', 'alert');
+            note.textContent = `Only ${problem.left} left of ${line.name}`;
+            row.append(note);
+          }
+          lines.append(row);
+        }
         summary.replaceChildren();
         for (const line of totalsText(priced, { pointsBalance: balance })) {
           const p = document.createElement('p');
@@ -130,19 +152,29 @@
         document.getElementById('promo-error').textContent = priced.promoError;
         document.getElementById('points-error').textContent = priced.pointsError;
         document.getElementById('voucher-error').textContent = priced.voucherError;
-        if (!errors.ok || priced.promoError || priced.pointsError || priced.voucherError) return;
+        const stock = loadStock(localStorage);
+        const cartNow = readJson(localStorage, CART_KEY, []);
+        if (!errors.ok || priced.promoError || priced.pointsError || priced.voucherError || stockProblems(cartNow, stock).length > 0) {
+          paint();
+          return;
+        }
         const result = placeOrder({
-          cart: readJson(localStorage, CART_KEY, []),
+          cart: cartNow,
           orders: readJson(localStorage, ORDERS_KEY, []),
           pointsBalance: pointsBalance(),
           vouchers: readJson(localStorage, VOUCHERS_KEY, []),
+          stock,
           fields: current,
         });
-        if (!result.ok) return;
+        if (!result.ok) {
+          paint();
+          return;
+        }
         writeJson(localStorage, CART_KEY, result.cart);
         writeJson(localStorage, ORDERS_KEY, result.orders);
         writeJson(localStorage, POINTS_KEY, result.pointsBalance);
         writeJson(localStorage, VOUCHERS_KEY, result.vouchers);
+        writeJson(localStorage, STOCK_KEY, result.stock);
         count.textContent = '0';
         cartLink.setAttribute('aria-label', 'Cart, 0 items');
         showConfirmation(result.order, result.confirmation);
