@@ -91,6 +91,40 @@ export function stockStatus(quantity) {
   return { label: 'In stock', soldOut: false };
 }
 
+export const STOCK_MIN = 0;
+export const STOCK_MAX = 999;
+
+export function clampStock(quantity) {
+  const n = Math.trunc(Number(quantity));
+  if (!Number.isFinite(n)) return STOCK_MIN;
+  return Math.min(STOCK_MAX, Math.max(STOCK_MIN, n));
+}
+
+export function isLowStock(quantity) {
+  return clampStock(quantity) <= 3;
+}
+
+export function setStock(stock, productId, quantity) {
+  const next = { ...(stock && typeof stock === 'object' ? stock : {}) };
+  if (!productById(productId)) return next;
+  next[productId] = clampStock(quantity);
+  return next;
+}
+
+export function changeStock(stock, productId, delta) {
+  const step = Math.trunc(Number(delta));
+  const amount = Number.isFinite(step) ? step : 0;
+  return setStock(stock, productId, stockFor(stock, productId) + amount);
+}
+
+export function stockCsv(stock, products = [...PRODUCTS, ...VOUCHER_PRODUCTS]) {
+  const rows = ['product,stock'];
+  for (const product of products) {
+    rows.push([product.name, stockFor(stock, product.id)].map(csvCell).join(','));
+  }
+  return rows.join('\n');
+}
+
 
 
 export function setRating(ratings, productId, stars) {
