@@ -48,3 +48,22 @@ test('has a Print notes button under the list', () => {
 test('staff sign-in page has heading "Staff only"', () => {
   assert.match(staffPage, /<h1>Staff only<\/h1>/);
 });
+
+import { rememberUntil, isStaffRemembered } from '../site/staff.js';
+
+test('remembers staff for 30 days from now', () => {
+  const now = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const until = rememberUntil(now);
+  assert.equal(until - now, 30 * 24 * 60 * 60 * 1000);
+  assert.equal(isStaffRemembered(until, now), true);
+  assert.equal(isStaffRemembered(until, now + 29 * 24 * 60 * 60 * 1000), true);
+});
+
+test('asks for the passcode again after 30 days', () => {
+  const now = Date.UTC(2026, 0, 1, 12, 0, 0);
+  const until = rememberUntil(now);
+  assert.equal(isStaffRemembered(until, until), false);
+  assert.equal(isStaffRemembered(until, until + 1), false);
+  assert.equal(isStaffRemembered(null, now), false);
+  assert.equal(isStaffRemembered(undefined, now), false);
+});

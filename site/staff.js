@@ -14,3 +14,19 @@ export async function checkLogin(username, password, expected = ACCOUNT_HASH) {
 }
 
 export const STAFF_NOTES = ['Stock count is every Friday.', 'Orders over R 2 000.00 need a second check.', 'Returns are accepted within 30 days.', 'Vouchers cannot be refunded for cash.'];
+
+export const STAFF_REMEMBER_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function rememberUntil(nowMs) {
+  return nowMs + STAFF_REMEMBER_MS;
+}
+
+export function isStaffRemembered(storedUntilMs, nowMs) {
+  return typeof storedUntilMs === 'number' && Number.isFinite(storedUntilMs) && storedUntilMs > nowMs;
+}
+
+export function parseRememberUntil(raw) {
+  if (raw == null || raw === '') return null;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : null;
+}
