@@ -1105,6 +1105,25 @@ test('the wish list page has an Add all to basket button', () => {
   assert.match(page, /min-height:\s*44px/);
 });
 
+test('the shop page uses the light catalogue look from the picture', () => {
+  const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  assert.match(page, /Everything in the shop/);
+  assert.match(page, /placeholder="Search by name/);
+  assert.match(page, /class="chip"/);
+  assert.match(page, /Basket ·/);
+  assert.match(page, /class="shop-page"/);
+  assert.match(page, /Accessories/);
+  assert.match(page, /id="category"/);
+  assert.match(page, /id="search"/);
+  assert.match(page, /id="sort"/);
+  assert.match(page, /Sort by rating/);
+  assert.match(page, /Add to basket/);
+  assert.match(page, /Wish list \(0\)/);
+  assert.match(page, /id="cart-link"/);
+  assert.match(page, /id="wishlist-link"/);
+  assert.match(page, /Save for later/);
+});
+
 test('the shop footer includes free returns within 30 days', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
   assert.match(page, /Free returns within 30 days/);
