@@ -44,3 +44,7 @@ test('has a Print notes button under the list', () => {
   assert.ok(printPos > listPos);
   assert.match(staffPage, /window\.print\(\)/);
 });
+
+test('staff sign-in page has heading "Staff only"', () => {
+  assert.match(staffPage, /<h1>Staff only<\/h1>/);
+});
