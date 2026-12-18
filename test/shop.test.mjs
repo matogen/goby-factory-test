@@ -1105,13 +1105,17 @@ test('the wish list page has an Add all to basket button', () => {
   assert.match(page, /min-height:\s*44px/);
 });
 
-test('the shop page uses the light catalogue look from the picture', () => {
+test('the shop page uses the dark navy look from the picture', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
-  assert.match(page, /Everything in the shop/);
+  assert.match(page, /The shop/);
   assert.match(page, /placeholder="Search by name/);
   assert.match(page, /class="chip"/);
-  assert.match(page, /Basket ·/);
+  assert.match(page, /Basket \(/);
   assert.match(page, /class="shop-page"/);
+  assert.match(page, /class="shop-side"/);
+  assert.match(page, /SEARCH/);
+  assert.match(page, /CATEGORY/);
+  assert.match(page, /SORT/);
   assert.match(page, /Accessories/);
   assert.match(page, /id="category"/);
   assert.match(page, /id="search"/);
@@ -1122,6 +1126,7 @@ test('the shop page uses the light catalogue look from the picture', () => {
   assert.match(page, /id="cart-link"/);
   assert.match(page, /id="wishlist-link"/);
   assert.match(page, /Save for later/);
+  assert.match(page, /textContent = 'Save'/);
 });
 
 test('the shop footer includes free returns within 30 days', () => {
@@ -1130,14 +1135,14 @@ test('the shop footer includes free returns within 30 days', () => {
 });
 
 
-test('the shop page uses the picture colours, one control row and cards with the mark on the picture', () => {
+test('the shop page uses the picture colours, a sidebar and rows with the mark on the picture', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../site/shop.css', import.meta.url), 'utf8');
-  assert.match(css, /#f6f4ef/);
-  assert.match(css, /#0f5f4a/);
+  assert.match(css, /#0b1730/);
+  assert.match(css, /#e8c547/);
   assert.match(css, /#cfe0f1/);
-  assert.match(css, /#e3f3ec/);
+  assert.match(css, /border-radius:\s*50%/);
   assert.match(page, /card-media/);
   assert.match(page, /shopRatingLine/);
-  assert.match(page, /controls-row/);
+  assert.match(page, /shop-layout/);
 });
