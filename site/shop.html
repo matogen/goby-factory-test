@@ -24,7 +24,7 @@
     <main>
       <h1>Everything in the shop</h1>
       <p id="vat-note">All prices include 15% VAT.</p>
-      <div class="controls">
+      <div class="controls controls-row">
         <div class="search-field">
           <label class="visually-hidden" for="search">Search by name</label>
           <input id="search" type="search" placeholder="Search by name…" autocomplete="off" />
@@ -62,8 +62,20 @@
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby · 2026</a><p>Open Monday to Friday, 8:00 to 17:00</p><p>Free returns within 30 days</p></footer>
     <script type="module">
       import { PRODUCTS, VOUCHER_PRODUCTS, filterProducts, formatMoney, initials, addToCart, cartCount, readJson, writeJson, CART_KEY, WISHLIST_KEY, stockFor, stockStatus, loadStock, shouldShowBackToTop, toggleWishlist, isOnWishlist, wishlistCount, wishlistNavText } from './shop.js';
-      import { averageRatingLine, loadReviews, productAverage } from './reviews.js';
-      const colours = ['#e7d7c4', '#d9e6df', '#f3e3c8', '#e4e8ef', '#efe6d6', '#dce8d4', '#e8e0ef', '#f6e4d4'];
+      import { averageRatingLine, shopRatingLine, loadReviews, productAverage } from './reviews.js';
+      const colours = {
+        cap: '#cfe0f1',
+        hoodie: '#cfe8dc',
+        mug: '#f3d9d3',
+        notebook: '#ddd6f1',
+        't-shirt': '#f3e6bf',
+        'voucher-100': '#cfe8dc',
+        'sticker-pack': '#f3e6bf',
+        'tote-bag': '#ddd6f1',
+        'water-bottle': '#cfe0f1',
+        'voucher-250': '#f3d9d3',
+        'voucher-500': '#f3e6bf',
+      };
       const list = document.getElementById('products');
       const empty = document.getElementById('empty-results');
       const count = document.getElementById('cart-count');
@@ -97,8 +109,8 @@
         for (const product of products) {
           const card = document.createElement('article');
           card.className = 'card';
-          const top = document.createElement('div');
-          top.className = 'card-top';
+          const media = document.createElement('div');
+          media.className = 'card-media';
           const badge = document.createElement('span');
           badge.className = 'badge';
           badge.textContent = product.category;
@@ -117,17 +129,18 @@
             writeJson(localStorage, WISHLIST_KEY, toggleWishlist(readJson(localStorage, WISHLIST_KEY, []), product.id));
             paint();
           });
-          top.append(badge, save);
           const swatch = document.createElement('div');
           swatch.className = 'swatch';
-          swatch.style.background = colours[[...PRODUCTS, ...VOUCHER_PRODUCTS].findIndex((item) => item.id === product.id) % colours.length];
+          swatch.style.background = colours[product.id] || '#cfe0f1';
           swatch.textContent = initials(product.name);
           swatch.setAttribute('aria-hidden', 'true');
           const link = document.createElement('a');
+          link.className = 'product-link';
           link.href = `product.html?id=${encodeURIComponent(product.id)}`;
           const title = document.createElement('h2');
           title.textContent = product.name;
-          link.append(swatch, title);
+          link.append(title);
+          media.append(badge, save, swatch);
           const price = document.createElement('p');
           price.className = 'price';
           price.textContent = formatMoney(product.priceCents);
@@ -136,7 +149,17 @@
           description.textContent = product.description;
           const reviewsLine = document.createElement('p');
           reviewsLine.className = 'reviews-summary';
-          reviewsLine.textContent = averageRatingLine(reviews, product.id);
+          const line = shopRatingLine(reviews, product.id);
+          if (line !== 'No reviews yet') {
+            const stars = document.createElement('span');
+            stars.className = 'stars';
+            stars.setAttribute('aria-hidden', 'true');
+            const filled = Math.round(productAverage(reviews, product.id));
+            stars.textContent = '★'.repeat(filled) + '☆'.repeat(5 - filled);
+            reviewsLine.append(stars, document.createTextNode(' ' + line));
+          } else {
+            reviewsLine.textContent = line;
+          }
           const stock = loadStock(localStorage);
           const status = stockStatus(stockFor(stock, product.id));
           const stockLine = document.createElement('p');
@@ -156,7 +179,7 @@
               paintCount();
             });
           }
-          card.append(top, link, price, description, reviewsLine, stockLine, button);
+          card.append(media, link, price, description, reviewsLine, stockLine, button);
           list.append(card);
         }
         paintBackToTop();
