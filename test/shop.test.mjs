@@ -1129,3 +1129,15 @@ test('the shop footer includes free returns within 30 days', () => {
   assert.match(page, /Free returns within 30 days/);
 });
 
+
+test('the shop page uses the picture colours, one control row and cards with the mark on the picture', () => {
+  const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../site/shop.css', import.meta.url), 'utf8');
+  assert.match(css, /#f6f4ef/);
+  assert.match(css, /#0f5f4a/);
+  assert.match(css, /#cfe0f1/);
+  assert.match(css, /#e3f3ec/);
+  assert.match(page, /card-media/);
+  assert.match(page, /shopRatingLine/);
+  assert.match(page, /controls-row/);
+});
