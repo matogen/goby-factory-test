@@ -1104,3 +1104,9 @@ test('the wish list page has an Add all to basket button', () => {
   assert.match(page, /name="viewport"/);
   assert.match(page, /min-height:\s*44px/);
 });
+
+test('the shop footer includes free returns within 30 days', () => {
+  const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  assert.match(page, /Free returns within 30 days/);
+});
+
