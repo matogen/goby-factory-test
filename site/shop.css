@@ -75,10 +75,10 @@ fieldset input { width: auto; min-height: 44px; min-width: 44px; }
 .shop-page #vat-note { margin: 0 0 1rem; color: #5c564e; }
 .shop-page .controls { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1rem; }
 .shop-page .controls-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.55rem 0.65rem; }
-.shop-page .search-field { flex: 1 1 22rem; min-width: 16rem; }
+.shop-page .search-field { flex: 1 1 18rem; min-width: 14rem; max-width: 28rem; }
 .shop-page .search-field input { background: #fff; color: #1d2a26; border: 1px solid #e6e1d6; border-radius: 10px; min-height: 44px; }
 .shop-page .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
-.shop-page .chip { background: #fff; color: #1d2a26; border: 1px solid #e6e1d6; border-radius: 999px; padding: 0.3rem 0.85rem; min-height: 40px; font-size: 0.95rem; }
+.shop-page .chip { background: #fff; color: #1d2a26; border: 1px solid #e6e1d6; border-radius: 999px; padding: 0.25rem 0.7rem; min-height: 36px; font-size: 0.9rem; }
 .shop-page .chip.is-on { background: #1d2a26; color: #fff; border-color: #1d2a26; }
 .shop-page .sort-field { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
 .shop-page .sort-field label { margin: 0; white-space: nowrap; color: #1d2a26; }
