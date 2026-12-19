@@ -1149,6 +1149,9 @@ test('the shop page matches the attached picture: sans-serif gold logo, white Sh
   assert.match(css, /\.shop-page \.save-for-later[^}]*background:\s*#0b1730/);
   assert.match(css, /\.shop-page \.add-to-basket[^}]*border-radius:\s*8px/);
   assert.doesNotMatch(css, /\.shop-page \.cart-link[^}]*border-radius:\s*999px/);
+  assert.match(css, /\.shop-page \.swatch[^}]*width:\s*7\.5rem/);
+  assert.match(css, /\.shop-page \.swatch[^}]*height:\s*7\.5rem/);
+  assert.match(css, /\.shop-page \.card[^}]*padding:\s*1\.55rem 0/);
 });
 
 test('the shop page uses the picture colours, a sidebar and rows with the mark on the picture', () => {
