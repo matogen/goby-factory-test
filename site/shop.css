@@ -81,14 +81,14 @@ fieldset input { width: auto; min-height: 44px; min-width: 44px; }
 .shop-page h1 { color: #fff; font-size: 2rem; font-weight: 700; margin: 0 0 0.25rem; letter-spacing: -0.02em; }
 .shop-page #vat-note { margin: 0 0 1rem; color: #9aa3b2; }
 .shop-page .grid { display: flex; flex-direction: column; gap: 0; }
-.shop-page .card { background: transparent; color: #f4f7fb; border: 0; border-bottom: 1px solid #24365c; border-radius: 0; padding: 0.9rem 0; box-shadow: none; display: grid; grid-template-columns: auto 1fr auto; gap: 1rem; align-items: center; }
+.shop-page .card { background: transparent; color: #f4f7fb; border: 0; border-bottom: 1px solid #24365c; border-radius: 0; padding: 1.55rem 0; min-height: 8.5rem; box-shadow: none; display: grid; grid-template-columns: auto 1fr auto; gap: 1.25rem; align-items: center; }
 .shop-page .card-media { position: relative; }
 .shop-page .badge { position: static; background: transparent; color: #e8c547; border-radius: 0; font-size: 0.72rem; letter-spacing: 0.08em; font-weight: 650; text-transform: uppercase; padding: 0; }
 .shop-page .card-copy { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
 .shop-page .card-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: baseline; color: #3dbe7a; }
 .shop-page .card .product-link { display: block; color: inherit; text-decoration: none; }
 .shop-page .card h2 { color: #fff; font-size: 1.15rem; margin: 0; }
-.shop-page .swatch { color: #1a1408; /* #cfe0f1 #cfe8dc #f3d9d3 #f3e6bf #ddd6f1 */ font-size: 1.6rem; font-weight: 700; border-radius: 50%; width: 4.75rem; height: 4.75rem; aspect-ratio: 1; display: grid; place-items: center; }
+.shop-page .swatch { color: #1a1408; /* #cfe0f1 #cfe8dc #f3d9d3 #f3e6bf #ddd6f1 */ font-size: 2.4rem; font-weight: 700; border-radius: 50%; width: 7.5rem; height: 7.5rem; aspect-ratio: 1; display: grid; place-items: center; }
 .shop-page .card-buy { display: flex; flex-direction: column; align-items: flex-end; gap: 0.45rem; }
 .shop-page .price { color: #e8c547; font-weight: 700; font-size: 1.35rem; margin: 0; }
 .shop-page .card-actions { display: flex; gap: 0.45rem; align-items: center; }
