@@ -1021,15 +1021,10 @@ test('Back to top is only shown when the page is longer than the screen', () => 
   assert.equal(shouldShowBackToTop(700, 800), false);
 });
 
-test('the shop page has a Back to top link above the footer that scrolls to the top', () => {
+test('the shop page has no Back to top link and no footer', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
-  const mainClose = page.indexOf('</main>');
-  const footer = page.indexOf('<footer');
-  const link = page.indexOf('Back to top');
-  assert.ok(mainClose !== -1 && footer !== -1 && link !== -1);
-  assert.ok(link > mainClose && link < footer);
-  assert.match(page, /shouldShowBackToTop/);
-  assert.match(page, /id=["']top["']|#top/);
+  assert.doesNotMatch(page, /Back to top/);
+  assert.doesNotMatch(page, /<footer/);
 });
 
 test('pressing save for later adds a product to the wish list and pressing it again takes it off', () => {
@@ -1129,9 +1124,10 @@ test('the shop page uses the dark navy look from the picture', () => {
   assert.match(page, /textContent = 'Save'/);
 });
 
-test('the shop footer includes free returns within 30 days', () => {
+test('the shop page does not show free returns in a footer', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
-  assert.match(page, /Free returns within 30 days/);
+  assert.doesNotMatch(page, /Free returns within 30 days/);
+  assert.doesNotMatch(page, /<footer/);
 });
 
 
