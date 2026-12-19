@@ -1135,6 +1135,19 @@ test('the shop footer includes free returns within 30 days', () => {
 });
 
 
+
+test('the shop page matches the attached picture: serif gold logo, gold Shop, slightly rounded Basket and row buttons', () => {
+  const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../site/shop.css', import.meta.url), 'utf8');
+  assert.match(page, /class="shop-logo"/);
+  assert.match(css, /Georgia/);
+  assert.match(css, /\.shop-page \.shop-nav a\[aria-current="page"\][^}]*#e8c547/);
+  assert.match(css, /\.shop-page \.cart-link[^}]*border-radius:\s*8px/);
+  assert.match(css, /\.shop-page \.save-for-later[^}]*border-radius:\s*8px/);
+  assert.match(css, /\.shop-page \.add-to-basket[^}]*border-radius:\s*8px/);
+  assert.doesNotMatch(css, /\.shop-page \.cart-link[^}]*border-radius:\s*999px/);
+});
+
 test('the shop page uses the picture colours, a sidebar and rows with the mark on the picture', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../site/shop.css', import.meta.url), 'utf8');
