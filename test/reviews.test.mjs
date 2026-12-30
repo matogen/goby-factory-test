@@ -23,6 +23,7 @@ import {
   reviewsToCsv,
   reviewProductName,
   averageRatingLine,
+  listedReviewsLine,
 } from '../site/reviews.js';
 
 const longEnough = 'Nice mug!!';
@@ -297,6 +298,19 @@ test('reviews.html is the owner table with a product filter, Hide and Download C
   assert.match(page, /<th[^>]*>Stars</);
   assert.match(page, /<th[^>]*>Date</);
   assert.match(page, /<th[^>]*>Text</);
+});
+
+
+test('the reviews page says how many reviews are listed, with 1 review in the singular', () => {
+  assert.equal(listedReviewsLine(4), '4 reviews');
+  assert.equal(listedReviewsLine(1), '1 review');
+  assert.equal(listedReviewsLine(0), '0 reviews');
+  const page = readFileSync(new URL('../site/reviews.html', import.meta.url), 'utf8');
+  assert.match(page, /id="reviews-count"/);
+  assert.match(page, /listedReviewsLine/);
+  const countAt = page.indexOf('id="reviews-count"');
+  const tableAt = page.indexOf('id="owner-reviews"');
+  assert.ok(countAt > 0 && tableAt > countAt);
 });
 
 test('average rating is one decimal with the review count, or No reviews yet', () => {
