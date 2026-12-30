@@ -74,6 +74,7 @@ fieldset input { width: auto; min-height: 44px; min-width: 44px; }
 .shop-page main { max-width: 76rem; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 1.35rem 1.5rem 2.25rem; }
 .shop-page h1 { color: #1d2a26; font-size: 2.35rem; font-weight: 700; margin: 0 0 0.25rem; letter-spacing: -0.02em; }
 .shop-page #vat-note { margin: 0 0 1rem; color: #5c564e; }
+.shop-page #product-count { margin: 0 0 0.75rem; color: #5c564e; }
 .shop-page .controls-row { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.65rem 0.75rem; margin-bottom: 1.15rem; }
 .shop-page .search-field { flex: 1 1 22rem; min-width: 16rem; max-width: 34rem; }
 .shop-page .search-field input, .shop-page .sort-field select { background: #fff; color: #1d2a26; border: 1px solid #e6e1d6; border-radius: 10px; min-height: 44px; width: 100%; }

@@ -278,6 +278,11 @@ export function wishlistNavText(count) {
   return `Wish list (${n})`;
 }
 
+export function productCountText(count) {
+  const n = Math.max(0, Math.trunc(Number(count) || 0));
+  return n === 1 ? '1 product' : `${n} products`;
+}
+
 export function addAllWishlistToBasket(list, cart, stock) {
   const ids = Array.isArray(list) ? list : [];
   let nextCart = Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];
