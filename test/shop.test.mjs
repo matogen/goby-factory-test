@@ -46,6 +46,7 @@ import {
   wishlistItems,
   removeFromWishlist,
   wishlistNavText,
+  productCountText,
   addAllWishlistToBasket,
   addAllMessage,
 } from '../site/shop.js';
@@ -1160,4 +1161,19 @@ test('the shop page uses the picture colours, top filters and cards with the mar
   assert.match(page, /card-media/);
   assert.match(page, /shopRatingLine/);
   assert.doesNotMatch(page, /shop-layout/);
+});
+
+test('the product count follows the search and the category', () => {
+  assert.equal(productCountText(11), '11 products');
+  assert.equal(productCountText(1), '1 product');
+  assert.equal(productCountText(0), '0 products');
+  const clothing = filterProducts([...PRODUCTS, ...VOUCHER_PRODUCTS], { query: '', category: 'Clothing' });
+  const searched = filterProducts([...PRODUCTS, ...VOUCHER_PRODUCTS], { query: 'cap', category: 'All' });
+  assert.equal(productCountText(clothing.length), clothing.length === 1 ? '1 product' : `${clothing.length} products`);
+  assert.equal(productCountText(searched.length), searched.length === 1 ? '1 product' : `${searched.length} products`);
+  const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  const count = page.indexOf('id="product-count"');
+  const products = page.indexOf('id="products"');
+  assert.ok(count !== -1 && products !== -1 && count < products);
+  assert.match(page, /productCountText\(products\.length\)/);
 });
