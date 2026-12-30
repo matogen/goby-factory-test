@@ -1109,18 +1109,18 @@ test('the wish list page has an Add all to basket button', () => {
   assert.match(page, /min-height:\s*44px/);
 });
 
-test('the shop page uses the light catalogue look from the picture', () => {
+test('the shop page uses the dark navy look from the picture', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
-  assert.match(page, /Everything in the shop/);
+  assert.match(page, /The shop/);
   assert.match(page, /placeholder="Search by name/);
   assert.match(page, /class="chip"/);
-  assert.match(page, /Basket ·/);
+  assert.match(page, /Basket \(/);
   assert.match(page, /class="shop-page"/);
   assert.match(page, /controls-row/);
-  assert.doesNotMatch(page, /class="shop-side"/);
-  assert.doesNotMatch(page, />SEARCH</);
-  assert.doesNotMatch(page, />CATEGORY</);
-  assert.doesNotMatch(page, />SORT</);
+  assert.match(page, /class="shop-side"/);
+  assert.match(page, />SEARCH</);
+  assert.match(page, />CATEGORY</);
+  assert.match(page, />SORT</);
   assert.match(page, /Accessories/);
   assert.match(page, /id="category"/);
   assert.match(page, /id="search"/);
@@ -1141,29 +1141,28 @@ test('the shop footer includes free returns within 30 days', () => {
 
 
 
-test('the shop page matches the attached light picture: green buttons, pastel cards and a three-column grid', () => {
+test('the shop page matches the attached navy picture: gold buttons, circles and a list', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../site/shop.css', import.meta.url), 'utf8');
   assert.match(page, /class="shop-logo"/);
-  assert.match(css, /\.shop-page \.shop-logo[^}]*#1d2a26/);
-  assert.match(css, /background:\s*#f6f4ef/);
-  assert.match(css, /\.shop-page \.add-to-basket[^}]*#0b6b45/);
-  assert.match(css, /\.shop-page \.cart-link[^}]*#0b6b45/);
-  assert.match(css, /grid-template-columns:\s*1fr 1fr 1fr/);
-  assert.match(css, /\.shop-page \.swatch[^}]*min-height:\s*11rem/);
-  assert.doesNotMatch(css, /border-radius:\s*50%/);
+  assert.match(css, /body\.shop-page \.shop-logo[^}]*#e8c547/);
+  assert.match(css, /background:\s*#0b1730/);
+  assert.match(css, /body\.shop-page \.add-to-basket[^}]*#e8c547/);
+  assert.match(css, /body\.shop-page \.cart-link[^}]*#e8c547/);
+  assert.match(css, /grid-template-columns:\s*auto 1fr auto/);
+  assert.match(css, /border-radius:\s*50%/);
   assert.match(page, /title-row/);
 });
 
-test('the shop page uses the picture colours, top filters and cards with the mark on the picture', () => {
+test('the shop page uses the picture colours, a sidebar and rows with the mark on the picture', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../site/shop.css', import.meta.url), 'utf8');
-  assert.match(css, /#f6f4ef/);
-  assert.match(css, /#0b6b45/);
+  assert.match(css, /#0b1730/);
+  assert.match(css, /#e8c547/);
   assert.match(css, /#cfe0f1/);
   assert.match(page, /card-media/);
   assert.match(page, /shopRatingLine/);
-  assert.doesNotMatch(page, /shop-layout/);
+  assert.match(page, /shop-layout/);
 });
 
 test('the product count follows the search and the category', () => {
