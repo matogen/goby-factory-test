@@ -81,7 +81,9 @@ fieldset input { width: auto; min-height: 44px; min-width: 44px; }
 .shop-page .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; }
 .shop-page .chip { background: #fff; color: #1d2a26; border: 1px solid #e6e1d6; border-radius: 999px; padding: 0.25rem 0.75rem; min-height: 36px; font-size: 0.9rem; text-align: center; }
 .shop-page .chip.is-on { background: #1d2a26; color: #fff; border-color: #1d2a26; }
-.shop-page .sort-field { display: flex; align-items: center; gap: 0.4rem; margin-left: auto; }
+.shop-page .sort-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 0.4rem; margin-left: auto; }
+.shop-page .sort-field { display: flex; align-items: center; gap: 0.4rem; }
+.shop-page .clear-filters { background: #fff; color: #1d2a26; border: 1px solid #e6e1d6; border-radius: 999px; min-height: 36px; padding: 0.25rem 0.75rem; }
 .shop-page .sort-field label { margin: 0; white-space: nowrap; color: #1d2a26; }
 .shop-page .sort-field select { width: auto; min-width: 8rem; }
 .shop-page .grid { display: grid; grid-template-columns: 1fr; gap: 1.15rem; }
