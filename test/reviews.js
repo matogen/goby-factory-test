@@ -151,6 +151,12 @@ export function productAverage(reviews, productId) {
   return sum / list.length;
 }
 
+export function listedReviewsLine(count) {
+  const n = Number(count);
+  const total = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  return total === 1 ? '1 review' : `${total} reviews`;
+}
+
 export function averageRatingLine(reviews, productId) {
   const list = reviewsForProduct(reviews, productId);
   if (list.length === 0) return 'No reviews yet';
