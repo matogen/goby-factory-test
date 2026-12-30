@@ -283,6 +283,10 @@ export function productCountText(count) {
   return n === 1 ? '1 product' : `${n} products`;
 }
 
+export function clearedFilters() {
+  return { query: '', category: 'All', sort: 'name' };
+}
+
 export function addAllWishlistToBasket(list, cart, stock) {
   const ids = Array.isArray(list) ? list : [];
   let nextCart = Array.isArray(cart) ? cart.map((line) => ({ ...line })) : [];

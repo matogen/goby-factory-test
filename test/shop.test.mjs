@@ -47,6 +47,7 @@ import {
   removeFromWishlist,
   wishlistNavText,
   productCountText,
+  clearedFilters,
   addAllWishlistToBasket,
   addAllMessage,
 } from '../site/shop.js';
@@ -1176,4 +1177,14 @@ test('the product count follows the search and the category', () => {
   const products = page.indexOf('id="products"');
   assert.ok(count !== -1 && products !== -1 && count < products);
   assert.match(page, /productCountText\(products\.length\)/);
+});
+
+test('Clear filters sits under the sort choice and puts search, category and sort back', () => {
+  assert.deepEqual(clearedFilters(), { query: '', category: 'All', sort: 'name' });
+  const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  const sort = page.indexOf('id="sort"');
+  const clear = page.indexOf('Clear filters');
+  assert.ok(sort !== -1 && clear !== -1 && sort < clear);
+  assert.match(page, /id="clear-filters"/);
+  assert.match(page, /clearedFilters\(\)/);
 });
