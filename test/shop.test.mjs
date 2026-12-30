@@ -1179,6 +1179,7 @@ test('the product count follows the search and the category', () => {
   const products = page.indexOf('id="products"');
   assert.ok(count !== -1 && products !== -1 && count < products);
   assert.match(page, /listedProductsText\(products\)/);
+  assert.match(page, /shop\.js\?v=price-range/);
 });
 
 test('Clear filters sits under the sort choice and puts search, category and sort back', () => {
