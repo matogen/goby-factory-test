@@ -32,13 +32,16 @@
       </section>
     </main>
     <script type="module">
-      import { STAFF_KEY, STAFF_NOTES, checkLogin } from './staff.js';
+      import { STAFF_KEY, STAFF_NOTES, checkLogin, rememberUntil, isStaffRemembered, parseRememberUntil } from './staff.js';
       import { todayLine } from './greeting.js';
       const form = document.getElementById('sign-in');
       const area = document.getElementById('staff-area');
       const error = document.getElementById('sign-in-error');
+      function remembered() {
+        return isStaffRemembered(parseRememberUntil(localStorage.getItem(STAFF_KEY)), Date.now());
+      }
       function show() {
-        const signedIn = sessionStorage.getItem(STAFF_KEY) === 'yes';
+        const signedIn = remembered();
         form.hidden = signedIn;
         area.hidden = !signedIn;
         if (signedIn) {
@@ -55,10 +58,10 @@
         event.preventDefault();
         const ok = await checkLogin(form.username.value, form.password.value);
         error.hidden = ok;
-        if (ok) sessionStorage.setItem(STAFF_KEY, 'yes');
+        if (ok) localStorage.setItem(STAFF_KEY, String(rememberUntil(Date.now())));
         show();
       });
-      document.getElementById('sign-out').addEventListener('click', () => { sessionStorage.removeItem(STAFF_KEY); show(); });
+      document.getElementById('sign-out').addEventListener('click', () => { localStorage.removeItem(STAFF_KEY); show(); });
       show();
     </script>
     <footer><a href="https://goby.chat" target="_blank" rel="noopener noreferrer">Built with Goby · 2026</a><p>Open Monday to Friday, 8:00 to 17:00</p></footer>
