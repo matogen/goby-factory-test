@@ -47,6 +47,8 @@ import {
   removeFromWishlist,
   wishlistNavText,
   productCountText,
+  priceRangeText,
+  listedProductsText,
   clearedFilters,
   addAllWishlistToBasket,
   addAllMessage,
@@ -1176,7 +1178,7 @@ test('the product count follows the search and the category', () => {
   const count = page.indexOf('id="product-count"');
   const products = page.indexOf('id="products"');
   assert.ok(count !== -1 && products !== -1 && count < products);
-  assert.match(page, /productCountText\(products\.length\)/);
+  assert.match(page, /listedProductsText\(products\)/);
 });
 
 test('Clear filters sits under the sort choice and puts search, category and sort back', () => {
@@ -1187,4 +1189,18 @@ test('Clear filters sits under the sort choice and puts search, category and sor
   assert.ok(sort !== -1 && clear !== -1 && sort < clear);
   assert.match(page, /id="clear-filters"/);
   assert.match(page, /clearedFilters\(\)/);
+});
+
+test('the price range sits next to the product count and follows the search and the category', () => {
+  assert.equal(priceRangeText([]), '');
+  assert.equal(listedProductsText([]), '0 products');
+  const all = filterProducts([...PRODUCTS, ...VOUCHER_PRODUCTS], { query: '', category: 'All' });
+  assert.equal(priceRangeText(all), 'from R49 to R549');
+  assert.equal(listedProductsText(all), `${productCountText(all.length)} from R49 to R549`);
+  const clothing = filterProducts([...PRODUCTS, ...VOUCHER_PRODUCTS], { query: '', category: 'Clothing' });
+  assert.equal(priceRangeText(clothing), 'from R199 to R549');
+  const searched = filterProducts([...PRODUCTS, ...VOUCHER_PRODUCTS], { query: 'cap', category: 'All' });
+  assert.equal(listedProductsText(searched), '1 product from R199 to R199');
+  const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
+  assert.match(page, /listedProductsText\(products\)/);
 });

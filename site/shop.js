@@ -283,6 +283,29 @@ export function productCountText(count) {
   return n === 1 ? '1 product' : `${n} products`;
 }
 
+function rangeAmount(cents) {
+  const value = Math.trunc(Number(cents) || 0);
+  const abs = Math.abs(value);
+  const whole = Math.floor(abs / 100);
+  const frac = abs % 100;
+  const amount = frac === 0 ? String(whole) : `${whole}.${String(frac).padStart(2, '0')}`;
+  return `${value < 0 ? '-' : ''}R${amount}`;
+}
+
+export function priceRangeText(products) {
+  const list = Array.isArray(products) ? products.filter((product) => product && Number.isFinite(product.priceCents)) : [];
+  if (list.length === 0) return '';
+  const cents = list.map((product) => product.priceCents);
+  return `from ${rangeAmount(Math.min(...cents))} to ${rangeAmount(Math.max(...cents))}`;
+}
+
+export function listedProductsText(products) {
+  const list = Array.isArray(products) ? products : [];
+  const count = productCountText(list.length);
+  const range = priceRangeText(list);
+  return range ? `${count} ${range}` : count;
+}
+
 export function clearedFilters() {
   return { query: '', category: 'All', sort: 'name' };
 }
