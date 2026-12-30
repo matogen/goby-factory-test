@@ -1109,7 +1109,7 @@ test('the wish list page has an Add all to basket button', () => {
 
 test('the shop page uses the light catalogue look from the picture', () => {
   const page = readFileSync(new URL('../site/shop.html', import.meta.url), 'utf8');
-  assert.match(page, /What we baked today/);
+  assert.match(page, /Everything in the shop/);
   assert.match(page, /placeholder="Search by name/);
   assert.match(page, /class="chip"/);
   assert.match(page, /Basket ·/);
