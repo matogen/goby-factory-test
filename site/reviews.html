@@ -36,6 +36,7 @@
         </div>
         <p><button type="button" id="download-csv">Download CSV</button></p>
         <p id="reviews-empty" hidden>No reviews yet.</p>
+        <p id="reviews-count" hidden></p>
         <div style="overflow-x:auto">
           <table>
             <caption class="visually-hidden">All reviews, newest first</caption>
@@ -65,6 +66,7 @@
         reviewsToCsv,
         reviewProductName,
         reviewDate,
+        listedReviewsLine,
       } from './reviews.js';
 
       const count = document.getElementById('cart-count');
@@ -80,6 +82,7 @@
       const filter = document.getElementById('review-filter');
       const body = document.getElementById('owner-reviews');
       const empty = document.getElementById('reviews-empty');
+      const countLine = document.getElementById('reviews-count');
 
       function paint() {
         const reviews = loadReviews(localStorage);
@@ -100,6 +103,8 @@
         filter.value = products.some(([id]) => id === selected) ? selected : '';
         const rows = ownerReviews(reviews, filter.value);
         empty.hidden = rows.length > 0;
+        countLine.hidden = rows.length === 0;
+        countLine.textContent = listedReviewsLine(rows.length);
         body.replaceChildren();
         for (const review of rows) {
           const tr = document.createElement('tr');
